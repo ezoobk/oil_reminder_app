@@ -142,6 +142,11 @@ class _WorkshopCustomersScreenState extends State<WorkshopCustomersScreen> {
                                       ),
                                     ),
                                     FilledButton.tonalIcon(
+                                      // The theme's full-width minimum size
+                                      // cannot be laid out inside a Row.
+                                      style: FilledButton.styleFrom(
+                                        minimumSize: const Size(0, 44),
+                                      ),
                                       onPressed: () {
                                         widget.onQuickServiceForCustomer(
                                           CarQrData(

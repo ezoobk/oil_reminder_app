@@ -9,6 +9,7 @@ import 'custom_reminder_form_screen.dart';
 import 'dashboard_screen.dart';
 import 'history_screen.dart';
 import 'my_cars_screen.dart';
+import 'my_workshop_screen.dart';
 import 'settings_screen.dart';
 import 'shops_screen.dart';
 
@@ -324,6 +325,16 @@ class _MainShellState extends State<MainShell> {
           if (FeatureFlags.enableShopsTab)
             ShopsScreen(
               currentAccount: _account,
+            )
+          else
+            MyWorkshopScreen(
+              cars: _cars,
+              account: _account,
+              selectedIndex: _selectedCarIndex,
+              onSelectedIndexChanged: (index) {
+                setState(() => _selectedCarIndex = index);
+              },
+              onOpenHistory: _openHistory,
             ),
           SettingsScreen(
             profile: _profile,
@@ -338,24 +349,30 @@ class _MainShellState extends State<MainShell> {
         onDestinationSelected: (index) {
           setState(() => _tabIndex = index);
         },
-        destinations: [
-          const NavigationDestination(
+        destinations: const [
+          NavigationDestination(
             icon: Icon(Icons.home_outlined),
             selectedIcon: Icon(Icons.home),
             label: 'الرئيسية',
           ),
-          const NavigationDestination(
+          NavigationDestination(
             icon: Icon(Icons.directions_car_outlined),
             selectedIcon: Icon(Icons.directions_car),
-            label: 'سيارتي',
+            label: 'سياراتي',
           ),
           if (FeatureFlags.enableShopsTab)
-            const NavigationDestination(
+            NavigationDestination(
               icon: Icon(Icons.storefront_outlined),
               selectedIcon: Icon(Icons.storefront),
               label: 'المحلات',
+            )
+          else
+            NavigationDestination(
+              icon: Icon(Icons.handshake_outlined),
+              selectedIcon: Icon(Icons.handshake),
+              label: 'ورشتي',
             ),
-          const NavigationDestination(
+          NavigationDestination(
             icon: Icon(Icons.settings_outlined),
             selectedIcon: Icon(Icons.settings),
             label: 'الإعدادات',

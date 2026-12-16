@@ -11,6 +11,7 @@ class AnalyticsEvents {
   static const String upgradeRequested = 'upgrade_requested';
   static const String oilChangeLogged = 'oil_change_logged';
   static const String odometerUpdated = 'odometer_updated';
+  static const String reviewSubmitted = 'review_submitted';
 }
 
 /// Lightweight fire-and-forget analytics service backed by Supabase `app_events`.
@@ -105,6 +106,18 @@ class AnalyticsService {
           'car_id': carId,
           'odometer_km': odometerKm,
           'source': source,
+        },
+      );
+
+  Future<void> trackReviewSubmitted({
+    required String workshopId,
+    required int rating,
+  }) =>
+      trackEvent(
+        AnalyticsEvents.reviewSubmitted,
+        properties: {
+          'workshop_id': workshopId,
+          'rating': rating,
         },
       );
 }

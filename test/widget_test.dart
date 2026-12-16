@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:oil_reminder_app/config/feature_flags.dart';
 import 'package:oil_reminder_app/main.dart';
 import 'package:oil_reminder_app/models/oil_reminder_config.dart';
 import 'package:oil_reminder_app/screens/car_form_screen.dart';
@@ -33,6 +34,7 @@ Widget _wrapWithMaterialApp(Widget child) {
 }
 
 void main() {
+  FeatureFlags.enableDemoShortcuts = true;
   setUp(() {
     SharedPreferences.setMockInitialValues({});
   });
@@ -46,7 +48,7 @@ void main() {
     expect(find.byType(NavigationBar), findsOneWidget);
     final myCarsTab = find.descendant(
       of: find.byType(NavigationBar),
-      matching: find.text('سيارتي'),
+      matching: find.text('سياراتي'),
     );
     final historyTab = find.descendant(
       of: find.byType(NavigationBar),
@@ -79,7 +81,7 @@ void main() {
     );
     expect(historyButton, findsOneWidget);
     final titleCenter = tester.getCenter(
-      find.descendant(of: find.byType(AppBar), matching: find.text('سيارتي')),
+      find.descendant(of: find.byType(AppBar), matching: find.text('سياراتي')),
     );
     final buttonCenter = tester.getCenter(historyButton);
     expect(buttonCenter.dx, lessThan(titleCenter.dx));
@@ -118,7 +120,7 @@ void main() {
     await tester.tap(
       find.descendant(
         of: find.byType(NavigationBar),
-        matching: find.text('سيارتي'),
+        matching: find.text('سياراتي'),
       ),
     );
     await tester.pumpAndSettle();
@@ -628,7 +630,7 @@ void main() {
     await tester.tap(
       find.descendant(
         of: find.byType(NavigationBar),
-        matching: find.text('سيارتي'),
+        matching: find.text('سياراتي'),
       ),
     );
     await tester.pumpAndSettle();
@@ -802,7 +804,7 @@ void main() {
     await tester.tap(
       find.descendant(
         of: find.byType(NavigationBar),
-        matching: find.text('سيارتي'),
+        matching: find.text('سياراتي'),
       ),
     );
     await tester.pumpAndSettle();
@@ -895,7 +897,7 @@ void main() {
     await tester.tap(
       find.descendant(
         of: find.byType(NavigationBar),
-        matching: find.text('سيارتي'),
+        matching: find.text('سياراتي'),
       ),
     );
     await tester.pumpAndSettle();

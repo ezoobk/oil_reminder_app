@@ -29,15 +29,16 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
-  # خط Readex Pro: نزّل ملفاته من fonts.google.com/specimen/Readex+Pro
-  # وضعها في assets/fonts/ ثم أزل علامات # من الأسطر التالية:
-  # fonts:
-  #   - family: ReadexPro
-  #     fonts:
-  #       - asset: assets/fonts/ReadexPro-Regular.ttf
-  #       - asset: assets/fonts/ReadexPro-Medium.ttf
-  #         weight: 500
-  #       - asset: assets/fonts/ReadexPro-SemiBold.ttf
-  #         weight: 600
-  #       - asset: assets/fonts/ReadexPro-Bold.ttf
-  #         weight: 700
+  # خط الهوية: Readex Pro (رخصة OFL، انظر assets/fonts/OFL.txt).
+  fonts:
+    - family: ReadexPro
+      fonts:
+        - asset: assets/fonts/ReadexPro-Light.ttf
+          weight: 300
+        - asset: assets/fonts/ReadexPro-Regular.ttf
+        - asset: assets/fonts/ReadexPro-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/ReadexPro-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/ReadexPro-Bold.ttf
+          weight: 700

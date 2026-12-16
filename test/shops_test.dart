@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:oil_reminder_app/config/feature_flags.dart';
 import 'package:oil_reminder_app/features/workshop/models/workshop_models.dart';
 import 'package:oil_reminder_app/features/workshop/services/workshop_storage_service.dart';
 import 'package:oil_reminder_app/main.dart';
@@ -23,6 +24,7 @@ Widget _wrapWithMaterialApp(Widget child) {
 }
 
 void main() {
+  FeatureFlags.enableDemoShortcuts = true;
   setUp(() {
     SharedPreferences.setMockInitialValues({});
   });
@@ -121,7 +123,7 @@ void main() {
   });
 
   group('ShopsScreen & ShopDetailsScreen Widget Tests', () {
-    testWidgets('Regular user navigates to المحلات tab and views certified shops',
+    testWidgets('Shops directory is hidden: the customer sees ورشتي instead',
         (WidgetTester tester) async {
       await tester.pumpWidget(const OilReminderApp());
       await tester.pumpAndSettle();
@@ -130,26 +132,15 @@ void main() {
       await tester.tap(find.text('الدخول بالحساب التجريبي'));
       await tester.pumpAndSettle();
 
-      final shopsTab = find.descendant(
-        of: find.byType(NavigationBar),
-        matching: find.text('المحلات'),
+      final nav = find.byType(NavigationBar);
+      expect(
+        find.descendant(of: nav, matching: find.text('المحلات')),
+        findsNothing,
       );
-      expect(shopsTab, findsOneWidget);
-
-      await tester.tap(shopsTab);
-      await tester.pumpAndSettle();
-
-      expect(find.text('المحلات المعتمدة'), findsOneWidget);
-      expect(find.text('مركز الأمانة للزيوت والصيانة السريعة'), findsOneWidget);
-      expect(find.text('معتمد'), findsWidgets);
-      expect(find.text('الموقع الجغرافي'), findsWidgets);
-
-      await tester.scrollUntilVisible(
-        find.text('مركز النخبة لتغيير الزيوت'),
-        200,
-        scrollable: find.byType(Scrollable).last,
+      expect(
+        find.descendant(of: nav, matching: find.text('ورشتي')),
+        findsOneWidget,
       );
-      expect(find.text('مركز النخبة لتغيير الزيوت'), findsOneWidget);
     });
 
     testWidgets(

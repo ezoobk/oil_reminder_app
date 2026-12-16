@@ -31,7 +31,7 @@ class MyCarsScreen extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('سيارتي'),
+        title: const Text('سياراتي'),
         actions: [
           TextButton.icon(
             onPressed: onOpenHistory,

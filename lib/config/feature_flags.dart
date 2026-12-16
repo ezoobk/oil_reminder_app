@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 /// Feature flags for the pilot release.
 ///
 /// The pilot starts with workshops (see the launch plan), so the workshop
@@ -7,5 +9,8 @@ class FeatureFlags {
 
   static const bool enableWorkshopPortal = true;
   static const bool enableShopsTab = false;
-  static const bool enableDemoShortcuts = false;
+  /// Demo accounts and sample data. Off in every build; tests switch it on
+  /// to exercise the local flows without a server.
+  @visibleForTesting
+  static bool enableDemoShortcuts = false;
 }

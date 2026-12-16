@@ -2,9 +2,7 @@ import 'package:flutter/material.dart';
 
 /// Brand colours and theme for «عدّاد» (Addad).
 ///
-/// Font: Readex Pro. Until its files are added under `assets/fonts/` and
-/// declared in pubspec.yaml (see the commented block there), Flutter falls back
-/// to the system font without any error.
+/// Font: Readex Pro, bundled under `assets/fonts/` as static weights 300–700.
 class AddadColors {
   const AddadColors._();
 
@@ -92,6 +90,8 @@ class AddadTheme {
         ),
       ),
       // الإجراء الأساسي ذهبي في كل الشاشات (مثل «تم تغيير الزيت الآن»).
+      // Full width by default: inside a Row, give the button its own
+      // minimumSize (e.g. Size(0, 44)) or it cannot be laid out.
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           backgroundColor: AddadColors.gold,
