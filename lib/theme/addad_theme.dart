@@ -96,7 +96,7 @@ class AddadTheme {
         style: FilledButton.styleFrom(
           backgroundColor: AddadColors.gold,
           foregroundColor: AddadColors.petrol,
-          minimumSize: const Size.fromHeight(52),
+          minimumSize: const Size(64, 52),
           shape: rounded14,
           textStyle: const TextStyle(
             fontFamily: fontFamily,
@@ -109,7 +109,7 @@ class AddadTheme {
         style: OutlinedButton.styleFrom(
           foregroundColor: scheme.primary,
           side: BorderSide(color: scheme.primary, width: 1.5),
-          minimumSize: const Size.fromHeight(48),
+          minimumSize: const Size(64, 48),
           shape: rounded14,
         ),
       ),

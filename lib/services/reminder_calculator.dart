@@ -123,15 +123,22 @@ class ReminderCalculator {
 
   static DateTime _dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
 
+  /// Whole calendar days from [from] to [to]. Uses UTC dates so a daylight-saving
+  /// change between them (a 23-hour day) does not drop a day.
+  static int _daysBetween(DateTime from, DateTime to) =>
+      DateTime.utc(to.year, to.month, to.day)
+          .difference(DateTime.utc(from.year, from.month, from.day))
+          .inDays;
+
   static ReminderStatus evaluate(OilReminderConfig config, {DateTime? now}) {
     final today = _dateOnly(now ?? DateTime.now());
     final lastDate = _dateOnly(config.lastChangeDate);
     final nextDueDate = addMonths(lastDate, config.intervalMonths);
     final nextDueKm = config.lastChangeKm + config.intervalKm;
 
-    final totalDays = nextDueDate.difference(lastDate).inDays;
-    final elapsedDays = today.difference(lastDate).inDays;
-    final daysRemaining = nextDueDate.difference(today).inDays;
+    final totalDays = _daysBetween(lastDate, nextDueDate);
+    final elapsedDays = _daysBetween(lastDate, today);
+    final daysRemaining = _daysBetween(today, nextDueDate);
 
     final distanceDriven = config.currentKm - config.lastChangeKm;
     final kmRemaining = nextDueKm - config.currentKm;
@@ -208,7 +215,7 @@ class ReminderCalculator {
     DateTime? earlyWarningDate;
     if (reminder.usesDate && reminder.targetDate != null) {
       final target = _dateOnly(reminder.targetDate!);
-      daysRemaining = target.difference(today).inDays;
+      daysRemaining = _daysBetween(today, target);
       earlyWarningDate =
           target.subtract(Duration(days: reminder.earlyWarningDays));
     }
@@ -266,7 +273,7 @@ class ReminderCalculator {
   }) {
     final today = _dateOnly(now ?? DateTime.now());
     final expiry = _dateOnly(expiryDate);
-    final daysRemaining = expiry.difference(today).inDays;
+    final daysRemaining = _daysBetween(today, expiry);
 
     final DocumentExpiryStatus status;
     if (daysRemaining < 0) {

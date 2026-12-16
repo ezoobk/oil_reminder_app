@@ -1,3 +1,5 @@
+import 'package:uuid/uuid.dart';
+
 class CarOptions {
   static const List<String> brands = [
     'تويوتا (Toyota)',
@@ -235,7 +237,7 @@ class OilReminderConfig {
   factory OilReminderConfig.initial({DateTime? now, String? id}) {
     final today = now ?? DateTime.now();
     return OilReminderConfig(
-      id: id ?? 'car-${today.microsecondsSinceEpoch}',
+      id: id ?? const Uuid().v4(),
       carName: 'سيارتي',
       make: '',
       model: '',
