@@ -15,7 +15,7 @@ class NotificationService {
   static const int _instantAlertId = 9002;
 
   static const String _channelId = 'oil_change_alarms';
-  static const String _channelName = 'منبه تغيير الزيت';
+  static const String _channelName = 'تذكير الصيانة';
   static const String _channelDescription =
       'تنبيهات موعد تغيير زيت السيارة وتحديث عداد المسافة';
 

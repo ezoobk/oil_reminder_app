@@ -211,7 +211,7 @@ class _AuthScreenState extends State<AuthScreen> {
                   ),
                   const SizedBox(height: 14),
                   Text(
-                    isWorkshop ? 'بوابة الورش ومراكز الزيوت' : 'منبه تغيير الزيت',
+                    isWorkshop ? 'بوابة الورش ومراكز الزيوت' : 'عدّاد',
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                           fontWeight: FontWeight.bold,
@@ -221,7 +221,7 @@ class _AuthScreenState extends State<AuthScreen> {
                   Text(
                     isWorkshop
                         ? 'بوابة مستقلة لإدارة تغييرات الزيوت، مسح كود السيارة، ونظام الولاء'
-                        : 'سجّل الدخول أو أنشئ حساباً لإدارة سياراتك وتنبيهاتك',
+                        : 'كل كيلومتر محسوب، والصيانة في موعدها.',
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                           color: colorScheme.onSurfaceVariant,

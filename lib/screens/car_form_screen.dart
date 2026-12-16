@@ -176,8 +176,8 @@ class _CarFormScreenState extends State<CarFormScreen> {
     final granted = await NotificationService.instance.requestPermissions();
     final carLabel = _resolvedCarLabel;
     final shown = await NotificationService.instance.showImmediateAlert(
-      title: 'تجربة منبه تغيير الزيت',
-      body: 'المنبه يعمل بنجاح لسيارة $carLabel!',
+      title: 'تجربة تنبيه عدّاد',
+      body: 'التنبيهات تعمل لسيارة $carLabel.',
     );
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(

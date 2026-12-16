@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:uuid/uuid.dart';
 import '../../../models/oil_reminder_config.dart';
 import '../../../models/user_settings.dart';
 import '../../../services/reminder_calculator.dart';
@@ -437,7 +438,7 @@ class WorkshopStorageService {
       final cars = await _storage.loadCars(accountId: localMatch.account.id);
       final targetCar = localMatch.car;
       final newEntry = OilHistoryEntry(
-        id: 'hist-${now.microsecondsSinceEpoch}',
+        id: const Uuid().v4(),
         changedAt: servicedAt,
         odometerKm: odometerKm,
         oilBrand: oilBrand.trim(),

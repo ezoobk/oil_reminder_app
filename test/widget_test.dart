@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:oil_reminder_app/config/feature_flags.dart';
 import 'package:oil_reminder_app/main.dart';
 import 'package:oil_reminder_app/models/oil_reminder_config.dart';
 import 'package:oil_reminder_app/screens/car_form_screen.dart';
@@ -34,7 +33,6 @@ Widget _wrapWithMaterialApp(Widget child) {
 }
 
 void main() {
-  FeatureFlags.enableDemoShortcuts = true;
   setUp(() {
     SharedPreferences.setMockInitialValues({});
   });

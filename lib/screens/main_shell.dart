@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../config/feature_flags.dart';
 import '../models/oil_reminder_config.dart';
 import '../models/user_settings.dart';
+import '../services/car_sync_service.dart';
 import '../services/notification_service.dart';
 import '../services/storage_service.dart';
 import 'car_form_screen.dart';
@@ -20,6 +23,7 @@ class MainShell extends StatefulWidget {
     required this.onAccountUpdated,
     required this.onLoggedOut,
     this.onThemePreferenceChanged,
+    this.carSync,
   });
 
   final UserAccount account;
@@ -27,12 +31,20 @@ class MainShell extends StatefulWidget {
   final VoidCallback onLoggedOut;
   final ValueChanged<AppThemePreference>? onThemePreferenceChanged;
 
+  /// Overridden in tests.
+  final CarSyncService? carSync;
+
   @override
   State<MainShell> createState() => _MainShellState();
 }
 
-class _MainShellState extends State<MainShell> {
+class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
+  static const Duration _retryDelay = Duration(seconds: 60);
+
   final StorageService _storage = StorageService();
+  late final CarSyncService _carSync = widget.carSync ?? CarSyncService();
+  Timer? _retryTimer;
+  bool _hasUnsentChanges = false;
 
   late UserAccount _account;
   List<OilReminderConfig> _cars = [];
@@ -47,12 +59,63 @@ class _MainShellState extends State<MainShell> {
     super.initState();
     _account = widget.account;
     _profile = widget.account.profile;
+    WidgetsBinding.instance.addObserver(this);
     _initApp();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _retryTimer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && !_loading) _syncCars();
+  }
+
+  /// Sends local changes and shows cars changed on another device. Retries on
+  /// its own while something is still waiting to be sent.
+  Future<void> _syncCars() async {
+    if (!_carSync.isEnabledFor(_account.id)) return;
+    _retryTimer?.cancel();
+    final result = await _carSync.sync(
+      _account.id,
+      // A form or dialog is open over this screen: merge on the next sync.
+      canMerge: () => mounted && (ModalRoute.of(context)?.isCurrent ?? true),
+    );
+    if (!mounted) return;
+    final merged = result.mergedCars;
+    final selectedId =
+        _selectedCarIndex < _cars.length ? _cars[_selectedCarIndex].id : null;
+    setState(() {
+      _hasUnsentChanges = result.pendingCount > 0;
+      if (merged != null) {
+        _cars = merged;
+        final index = merged.indexWhere((car) => car.id == selectedId);
+        _selectedCarIndex = index < 0 ? 0 : index;
+      }
+    });
+    if (result.pendingCount > 0 || !result.reachedServer) {
+      _retryTimer?.cancel();
+      _retryTimer = Timer(_retryDelay, _syncCars);
+    }
+    if (merged != null) await _rescheduleNotifications(cars: merged);
   }
 
   Future<void> _initApp() async {
     try {
-      final cars = await _storage.loadCars(accountId: _account.id);
+      await _carSync.prepare(_account.id);
+      var cars = await _storage.loadCars(accountId: _account.id);
+      if (cars.isEmpty && _carSync.isEnabledFor(_account.id)) {
+        // New phone or reinstall: wait briefly for the cars on the server
+        // instead of showing an empty garage.
+        await _carSync
+            .sync(_account.id)
+            .timeout(const Duration(seconds: 8), onTimeout: CarSyncResult.new);
+        cars = await _storage.loadCars(accountId: _account.id);
+      }
       final profile = await _storage.loadUserProfile(accountId: _account.id);
       final customReminders = await _storage.loadCustomReminders(
         cars: cars,
@@ -76,6 +139,7 @@ class _MainShellState extends State<MainShell> {
         customReminders: customReminders,
         notificationsEnabled: profile.notificationsEnabled,
       );
+      unawaited(_syncCars());
     } catch (_) {
       if (!mounted) return;
       setState(() {
@@ -103,7 +167,11 @@ class _MainShellState extends State<MainShell> {
     );
   }
 
-  Future<void> _saveAndReschedule(List<OilReminderConfig> updatedCars) async {
+  Future<void> _saveAndReschedule(
+    List<OilReminderConfig> updatedCars, {
+    Set<String> deletedCarIds = const {},
+    Set<String> deletedEntryIds = const {},
+  }) async {
     setState(() {
       _cars = updatedCars;
       if (_cars.isEmpty) {
@@ -112,7 +180,13 @@ class _MainShellState extends State<MainShell> {
         _selectedCarIndex = _cars.length - 1;
       }
     });
-    await _storage.saveCars(updatedCars, accountId: _account.id);
+    await _storage.saveCars(
+      updatedCars,
+      accountId: _account.id,
+      deletedCarIds: deletedCarIds,
+      deletedEntryIds: deletedEntryIds,
+    );
+    unawaited(_syncCars());
     await _rescheduleNotifications(cars: updatedCars);
   }
 
@@ -142,6 +216,11 @@ class _MainShellState extends State<MainShell> {
   }
 
   Future<void> _handleLogout() async {
+    _retryTimer?.cancel();
+    // Unsent changes stay queued on this phone if this does not finish.
+    await _carSync
+        .sync(_account.id, canMerge: () => false)
+        .timeout(const Duration(seconds: 5), onTimeout: CarSyncResult.new);
     await _rescheduleNotifications(
       cars: const [],
       customReminders: const [],
@@ -231,7 +310,7 @@ class _MainShellState extends State<MainShell> {
         else if (!reminder.usesMileage)
           reminder.copyWith(clearCarId: true),
     ];
-    await _saveAndReschedule(updatedCars);
+    await _saveAndReschedule(updatedCars, deletedCarIds: {car.id});
     if (hadLinkedReminders) {
       await _saveCustomReminders(updatedReminders);
     }
@@ -250,7 +329,7 @@ class _MainShellState extends State<MainShell> {
         else
           car,
     ];
-    await _saveAndReschedule(updatedCars);
+    await _saveAndReschedule(updatedCars, deletedEntryIds: {entryId});
   }
 
   Future<void> _openHistory() async {
@@ -289,6 +368,22 @@ class _MainShellState extends State<MainShell> {
     }
 
     return Scaffold(
+      persistentFooterButtons: _hasUnsentChanges
+          ? const [
+              Row(
+                children: [
+                  Icon(Icons.cloud_upload_outlined, size: 18),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'تغييراتك محفوظة على الهاتف، وسنرفعها تلقائياً عند توفر الاتصال',
+                      style: TextStyle(fontSize: 13),
+                    ),
+                  ),
+                ],
+              ),
+            ]
+          : null,
       body: IndexedStack(
         index: _tabIndex,
         children: [

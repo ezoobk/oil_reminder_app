@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:uuid/uuid.dart';
 import '../models/oil_reminder_config.dart';
 import '../models/platform_news_item.dart';
 import '../models/user_settings.dart';
@@ -464,7 +465,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final notes = notesController.text.trim();
 
     final entry = OilHistoryEntry(
-      id: DateTime.now().millisecondsSinceEpoch.toString(),
+      id: const Uuid().v4(),
       changedAt: selectedDate,
       odometerKm: changeKm,
       oilBrand: oilBrand,

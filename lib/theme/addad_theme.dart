@@ -90,13 +90,11 @@ class AddadTheme {
         ),
       ),
       // الإجراء الأساسي ذهبي في كل الشاشات (مثل «تم تغيير الزيت الآن»).
-      // Full width by default: inside a Row, give the button its own
-      // minimumSize (e.g. Size(0, 44)) or it cannot be laid out.
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           backgroundColor: AddadColors.gold,
           foregroundColor: AddadColors.petrol,
-          minimumSize: const Size.fromHeight(52),
+          minimumSize: const Size(64, 52),
           shape: rounded14,
           textStyle: const TextStyle(
             fontFamily: fontFamily,
@@ -109,7 +107,7 @@ class AddadTheme {
         style: OutlinedButton.styleFrom(
           foregroundColor: scheme.primary,
           side: BorderSide(color: scheme.primary, width: 1.5),
-          minimumSize: const Size.fromHeight(48),
+          minimumSize: const Size(64, 48),
           shape: rounded14,
         ),
       ),

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:oil_reminder_app/config/feature_flags.dart';
 import 'package:oil_reminder_app/features/workshop/models/workshop_models.dart';
 import 'package:oil_reminder_app/features/workshop/services/loyalty_engine.dart';
 import 'package:oil_reminder_app/features/workshop/services/workshop_storage_service.dart';
@@ -13,7 +12,6 @@ import 'package:oil_reminder_app/services/storage_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
-  FeatureFlags.enableDemoShortcuts = true;
   setUp(() {
     SharedPreferences.setMockInitialValues({});
   });

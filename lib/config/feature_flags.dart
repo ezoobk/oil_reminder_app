@@ -1,5 +1,3 @@
-import 'package:flutter/foundation.dart';
-
 /// Feature flags for the pilot release.
 ///
 /// The pilot starts with workshops (see the launch plan), so the workshop
@@ -8,9 +6,12 @@ class FeatureFlags {
   const FeatureFlags._();
 
   static const bool enableWorkshopPortal = true;
+  /// The shops directory is replaced by «ورشتي» (see the launch plan).
   static const bool enableShopsTab = false;
-  /// Demo accounts and sample data. Off in every build; tests switch it on
-  /// to exercise the local flows without a server.
-  @visibleForTesting
-  static bool enableDemoShortcuts = false;
+
+  /// Demo accounts and sample data, for automated tests only:
+  /// `flutter test --dart-define=ADDAD_DEMO=true`. Always off in release builds.
+  static const bool enableDemoShortcuts =
+      !bool.fromEnvironment('dart.vm.product') &&
+          bool.fromEnvironment('ADDAD_DEMO');
 }

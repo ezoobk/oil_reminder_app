@@ -50,7 +50,7 @@ class _SuperAdminWebAppState extends State<SuperAdminWebApp> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'لوحة المسؤول الأعلى - منبه تغيير الزيت',
+      title: 'لوحة المسؤول · عدّاد',
       debugShowCheckedModeBanner: false,
       locale: const Locale('ar'),
       supportedLocales: const [

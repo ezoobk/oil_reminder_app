@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:oil_reminder_app/config/feature_flags.dart';
 import 'package:oil_reminder_app/models/oil_reminder_config.dart';
 import 'package:oil_reminder_app/models/user_settings.dart';
 import 'package:oil_reminder_app/services/reminder_calculator.dart';
@@ -9,7 +8,6 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
-  FeatureFlags.enableDemoShortcuts = true;
   group('ReminderCalculator.addMonths', () {
     test('clamps Jan 31 + 1 month to Feb 28 on non-leap year', () {
       final result = ReminderCalculator.addMonths(DateTime(2025, 1, 31), 1);
