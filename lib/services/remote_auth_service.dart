@@ -1,0 +1,228 @@
+import 'package:flutter/foundation.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../config/supabase_config.dart';
+import '../models/user_settings.dart';
+
+/// Profile row as stored in Supabase (`profiles` + the owner's `workshops` row).
+class RemoteProfile {
+  const RemoteProfile({
+    required this.id,
+    required this.username,
+    required this.displayName,
+    required this.phone,
+    required this.city,
+    required this.role,
+    this.workshopId,
+    this.shopName = '',
+    this.workshopAddress = '',
+    this.workshopMapsUrl = '',
+    this.workshopStatus = '',
+  });
+
+  final String id;
+  final String username;
+  final String displayName;
+  final String phone;
+  final String city;
+  final AccountRole role;
+  final String? workshopId;
+  final String shopName;
+  final String workshopAddress;
+  final String workshopMapsUrl;
+
+  /// pending | active | suspended | rejected (empty for customers).
+  final String workshopStatus;
+}
+
+class RemoteAuthResult {
+  const RemoteAuthResult({this.profile, this.error});
+
+  final RemoteProfile? profile;
+  final String? error;
+
+  bool get isSuccess => profile != null && error == null;
+}
+
+/// Username + password login on top of Supabase Auth.
+///
+/// Supabase Auth needs an email, so each username is mapped to a technical
+/// address `<username>@<emailDomain>` that the user never sees.
+/// Requires "Confirm email" to be turned OFF in Supabase (Auth → Providers → Email).
+class RemoteAuthService {
+  RemoteAuthService._();
+
+  static final RemoteAuthService instance = RemoteAuthService._();
+
+  /// Change to a domain you own before public launch. It never receives mail.
+  static const String emailDomain = 'users.addad.app';
+
+  static final RegExp usernamePattern = RegExp(r'^[a-z0-9_.]{3,30}$');
+
+  bool get isEnabled => SupabaseConfig.clientOrNull != null;
+
+  SupabaseClient get _client => SupabaseConfig.clientOrNull!;
+
+  String emailFor(String username) =>
+      '${UserAccount.normalizeUsername(username)}@$emailDomain';
+
+  /// Returns an Arabic error message, or null when the username is valid.
+  String? validateUsername(String username) {
+    final normalized = UserAccount.normalizeUsername(username);
+    if (!usernamePattern.hasMatch(normalized)) {
+      return 'اسم المستخدم من 3 إلى 30 حرفاً إنجليزياً أو رقماً أو _ أو . بدون مسافات';
+    }
+    return null;
+  }
+
+  bool get hasSession => isEnabled && _client.auth.currentSession != null;
+
+  Future<RemoteAuthResult> signUp({
+    required String username,
+    required String password,
+    required String displayName,
+    required AccountRole role,
+    String phone = '',
+    String city = '',
+    String shopName = '',
+    String address = '',
+    String mapsUrl = '',
+  }) async {
+    final usernameError = validateUsername(username);
+    if (usernameError != null) return RemoteAuthResult(error: usernameError);
+    if (password.length < 6) {
+      return const RemoteAuthResult(
+        error: 'كلمة المرور يجب أن تكون 6 أحرف على الأقل',
+      );
+    }
+
+    try {
+      final response = await _client.auth.signUp(
+        email: emailFor(username),
+        password: password,
+        data: {
+          'username': UserAccount.normalizeUsername(username),
+          'display_name': displayName.trim(),
+          'phone': phone.trim(),
+          'city': city.trim(),
+          'role': role == AccountRole.workshop ? 'workshop' : 'customer',
+          if (role == AccountRole.workshop) ...{
+            'shop_name': shopName.trim(),
+            'address': address.trim(),
+            'maps_url': mapsUrl.trim(),
+          },
+        },
+      );
+      if (response.session == null) {
+        return const RemoteAuthResult(
+          error:
+              'تم إنشاء الحساب لكن الدخول يحتاج تأكيد البريد. أوقف خيار Confirm email في إعدادات Supabase.',
+        );
+      }
+      final profile = await fetchCurrentProfile();
+      if (profile == null) {
+        return const RemoteAuthResult(
+          error: 'تم إنشاء الحساب لكن تعذّر تحميل بياناته، حاول تسجيل الدخول',
+        );
+      }
+      return RemoteAuthResult(profile: profile);
+    } on AuthException catch (e) {
+      return RemoteAuthResult(error: _mapAuthError(e));
+    } catch (e) {
+      debugPrint('RemoteAuthService.signUp failed: $e');
+      return const RemoteAuthResult(error: 'تعذّر الاتصال بالخادم، تحقق من الإنترنت');
+    }
+  }
+
+  Future<RemoteAuthResult> signIn({
+    required String username,
+    required String password,
+  }) async {
+    final normalized = UserAccount.normalizeUsername(username);
+    if (normalized.isEmpty || password.isEmpty) {
+      return const RemoteAuthResult(error: 'يرجى إدخال اسم المستخدم وكلمة المرور');
+    }
+    try {
+      await _client.auth.signInWithPassword(
+        email: emailFor(normalized),
+        password: password,
+      );
+      final profile = await fetchCurrentProfile();
+      if (profile == null) {
+        await signOut();
+        return const RemoteAuthResult(error: 'الحساب غير مكتمل، تواصل مع الدعم');
+      }
+      return RemoteAuthResult(profile: profile);
+    } on AuthException catch (e) {
+      return RemoteAuthResult(error: _mapAuthError(e));
+    } catch (e) {
+      debugPrint('RemoteAuthService.signIn failed: $e');
+      return const RemoteAuthResult(error: 'تعذّر الاتصال بالخادم، تحقق من الإنترنت');
+    }
+  }
+
+  Future<RemoteProfile?> fetchCurrentProfile() async {
+    final user = _client.auth.currentUser;
+    if (user == null) return null;
+
+    final row = await _client
+        .from('profiles')
+        .select()
+        .eq('id', user.id)
+        .maybeSingle();
+    if (row == null) return null;
+
+    final role = AccountRole.fromName(row['role'] as String?);
+    Map<String, dynamic>? workshop;
+    if (role == AccountRole.workshop) {
+      workshop = await _client
+          .from('workshops')
+          .select()
+          .eq('owner_id', user.id)
+          .maybeSingle();
+    }
+
+    return RemoteProfile(
+      id: user.id,
+      username: (row['username'] as String?) ?? '',
+      displayName: (row['display_name'] as String?) ?? '',
+      phone: (row['phone'] as String?) ?? '',
+      city: (row['city'] as String?) ?? '',
+      role: role,
+      workshopId: workshop?['id'] as String?,
+      shopName: (workshop?['shop_name'] as String?) ?? '',
+      workshopAddress: (workshop?['address'] as String?) ?? '',
+      workshopMapsUrl: (workshop?['maps_url'] as String?) ?? '',
+      workshopStatus: (workshop?['status'] as String?) ?? '',
+    );
+  }
+
+  Future<void> signOut() async {
+    if (!isEnabled) return;
+    try {
+      await _client.auth.signOut();
+    } catch (e) {
+      debugPrint('RemoteAuthService.signOut failed: $e');
+    }
+  }
+
+  String _mapAuthError(AuthException e) {
+    final message = e.message.toLowerCase();
+    if (message.contains('already registered') ||
+        message.contains('already exists') ||
+        message.contains('database error saving new user')) {
+      return 'اسم المستخدم مستخدم بالفعل، اختر اسماً آخر';
+    }
+    if (message.contains('invalid login') ||
+        message.contains('invalid credentials')) {
+      return 'اسم المستخدم أو كلمة المرور غير صحيحة';
+    }
+    if (message.contains('password')) {
+      return 'كلمة المرور ضعيفة، استخدم 6 أحرف على الأقل';
+    }
+    if (message.contains('rate limit')) {
+      return 'محاولات كثيرة، انتظر قليلاً ثم حاول مجدداً';
+    }
+    return 'تعذّر إتمام العملية: ${e.message}';
+  }
+}

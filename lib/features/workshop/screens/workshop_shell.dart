@@ -1,0 +1,231 @@
+import 'package:flutter/material.dart';
+import '../../../models/user_settings.dart';
+import '../../../services/reminder_calculator.dart';
+import '../../../services/storage_service.dart';
+import '../models/workshop_models.dart';
+import '../services/workshop_storage_service.dart';
+import 'loyalty_rules_screen.dart';
+import 'qr_scan_service_screen.dart';
+import 'workshop_customers_screen.dart';
+import 'workshop_dashboard_screen.dart';
+import 'workshop_profile_screen.dart';
+
+class WorkshopShell extends StatefulWidget {
+  const WorkshopShell({
+    super.key,
+    required this.account,
+    required this.onAccountUpdated,
+    required this.onLoggedOut,
+    this.onThemePreferenceChanged,
+  });
+
+  final UserAccount account;
+  final ValueChanged<UserAccount> onAccountUpdated;
+  final VoidCallback onLoggedOut;
+  final ValueChanged<AppThemePreference>? onThemePreferenceChanged;
+
+  @override
+  State<WorkshopShell> createState() => _WorkshopShellState();
+}
+
+class _WorkshopShellState extends State<WorkshopShell> {
+  final StorageService _accountStorage = StorageService();
+  late final WorkshopStorageService _workshopStorage =
+      WorkshopStorageService(storage: _accountStorage);
+
+  late UserAccount _account;
+  WorkshopProfile? _workshop;
+  List<LoyaltyRule> _rules = [];
+  List<WorkshopServiceRecord> _records = [];
+  List<UserAccount> _staffAccounts = [];
+  bool _loading = true;
+  int _tabIndex = 0;
+
+  String get _workshopId =>
+      widget.account.workshopId ?? UserAccount.demoWorkshopId;
+
+  @override
+  void initState() {
+    super.initState();
+    _account = widget.account;
+    _loadWorkshopData();
+  }
+
+  Future<void> _loadWorkshopData() async {
+    final workshop = await _workshopStorage.loadWorkshopProfile(_workshopId);
+    final rules = await _workshopStorage.loadLoyaltyRules(_workshopId);
+    final records = await _workshopStorage.loadServiceRecords(_workshopId);
+    final staff = await _workshopStorage.loadStaffAccounts(_workshopId);
+    if (!mounted) return;
+    setState(() {
+      _workshop = workshop;
+      _rules = rules;
+      _records = records;
+      _staffAccounts = staff;
+      _loading = false;
+    });
+  }
+
+  Future<void> _refreshStaff() async {
+    final staff = await _workshopStorage.loadStaffAccounts(_workshopId);
+    if (!mounted) return;
+    setState(() => _staffAccounts = staff);
+  }
+
+  Future<void> _openQrServiceScreen({CarQrData? initialQrData}) async {
+    final workshop = _workshop;
+    if (workshop == null) return;
+    final result = await Navigator.of(context).push<RecordServiceResult>(
+      MaterialPageRoute(
+        builder: (_) => QrScanServiceScreen(
+          workshop: workshop,
+          staffAccount: _account,
+          rules: _rules,
+          existingRecords: _records,
+          storage: _workshopStorage,
+          initialQrData: initialQrData,
+        ),
+      ),
+    );
+    if (result == null) return;
+    final updatedRecords = await _workshopStorage.loadServiceRecords(
+      _workshopId,
+    );
+    if (!mounted) return;
+    setState(() => _records = updatedRecords);
+
+    final rewardText = result.record.hasAppliedReward
+        ? ' • تم صرف المكافأة: ${result.record.appliedRewardLabel}'
+        : '';
+    final syncText = result.syncedToLocalCustomerCar
+        ? ' (تم تحديث سجل ومنبه الزبون تلقائياً)'
+        : '';
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'تم اعتماد الزيارة #${result.record.visitNumber}$rewardText$syncText',
+        ),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
+  Future<void> _updateWorkshopProfile(WorkshopProfile updated) async {
+    setState(() => _workshop = updated);
+    await _workshopStorage.saveWorkshopProfile(updated);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('تم حفظ بيانات الورشة'),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
+  Future<void> _updateRules(List<LoyaltyRule> nextRules) async {
+    setState(() => _rules = nextRules);
+    await _workshopStorage.saveLoyaltyRules(_workshopId, nextRules);
+  }
+
+  Future<void> _updateTrackingScope(LoyaltyTrackingScope scope) async {
+    final workshop = _workshop;
+    if (workshop == null) return;
+    await _updateWorkshopProfile(
+      workshop.copyWith(loyaltyTrackingScope: scope),
+    );
+  }
+
+  Future<void> _updateThemePreference(AppThemePreference pref) async {
+    final updatedAccount = _account.copyWith(
+      profile: _account.profile.copyWith(themePreference: pref),
+    );
+    setState(() => _account = updatedAccount);
+    widget.onThemePreferenceChanged?.call(pref);
+    await _accountStorage.updateAccount(updatedAccount);
+    widget.onAccountUpdated(updatedAccount);
+  }
+
+  Future<void> _handleLogout() async {
+    await _accountStorage.logout();
+    if (!mounted) return;
+    widget.onLoggedOut();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_loading || _workshop == null) {
+      return const Scaffold(
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    return Scaffold(
+      body: IndexedStack(
+        index: _tabIndex,
+        children: [
+          WorkshopDashboardScreen(
+            workshop: _workshop!,
+            staffAccount: _account,
+            rules: _rules,
+            records: _records,
+            onOpenQrScanner: () => _openQrServiceScreen(),
+            onOpenCustomers: () => setState(() => _tabIndex = 1),
+            onOpenLoyalty: () => setState(() => _tabIndex = 2),
+          ),
+          WorkshopCustomersScreen(
+            workshop: _workshop!,
+            rules: _rules,
+            records: _records,
+            onQuickServiceForCustomer: (qrData) =>
+                _openQrServiceScreen(initialQrData: qrData),
+          ),
+          LoyaltyRulesScreen(
+            workshop: _workshop!,
+            isOwner: _account.isWorkshopOwner,
+            rules: _rules,
+            records: _records,
+            onRulesChanged: _updateRules,
+            onTrackingScopeChanged: _updateTrackingScope,
+          ),
+          WorkshopProfileScreen(
+            workshop: _workshop!,
+            currentAccount: _account,
+            staffAccounts: _staffAccounts,
+            storage: _workshopStorage,
+            themePreference: _account.profile.themePreference,
+            onWorkshopUpdated: _updateWorkshopProfile,
+            onStaffChanged: _refreshStaff,
+            onThemePreferenceChanged: _updateThemePreference,
+            onLogout: _handleLogout,
+          ),
+        ],
+      ),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _tabIndex,
+        onDestinationSelected: (index) => setState(() => _tabIndex = index),
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.home_outlined),
+            selectedIcon: Icon(Icons.home),
+            label: 'الرئيسية',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.people_outline),
+            selectedIcon: Icon(Icons.people),
+            label: 'الزبائن',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.card_giftcard_outlined),
+            selectedIcon: Icon(Icons.card_giftcard),
+            label: 'الولاء',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.store_outlined),
+            selectedIcon: Icon(Icons.store),
+            label: 'الورشة',
+          ),
+        ],
+      ),
+    );
+  }
+}

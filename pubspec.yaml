@@ -1,0 +1,43 @@
+name: oil_reminder_app
+description: عدّاد — تذكير صيانة السيارات للأفراد والورش.
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.5.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  flutter_local_notifications: ^20.0.0
+  path_provider: ^2.1.5
+  share_plus: '>=11.0.0 <14.0.0'
+  shared_preferences: ^2.3.5
+  timezone: ^0.10.0
+  qr_flutter: ^4.1.0
+  mobile_scanner: ^7.5.0
+  image_picker: ^1.2.4
+  url_launcher: ^6.3.3
+  supabase_flutter: ^2.18.3
+
+dev_dependencies:
+  flutter_lints: ^5.0.0
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true
+  # خط Readex Pro: نزّل ملفاته من fonts.google.com/specimen/Readex+Pro
+  # وضعها في assets/fonts/ ثم أزل علامات # من الأسطر التالية:
+  # fonts:
+  #   - family: ReadexPro
+  #     fonts:
+  #       - asset: assets/fonts/ReadexPro-Regular.ttf
+  #       - asset: assets/fonts/ReadexPro-Medium.ttf
+  #         weight: 500
+  #       - asset: assets/fonts/ReadexPro-SemiBold.ttf
+  #         weight: 600
+  #       - asset: assets/fonts/ReadexPro-Bold.ttf
+  #         weight: 700
