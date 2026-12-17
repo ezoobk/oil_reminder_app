@@ -1,5 +1,6 @@
 import '../../../models/oil_reminder_config.dart';
 import '../models/workshop_models.dart';
+import 'customer_workshop_remote.dart';
 import 'loyalty_engine.dart';
 
 /// The workshop a customer's car is linked to, as seen from the customer app.
@@ -24,7 +25,8 @@ class CustomerWorkshopLink {
 
   int get visitCount => visits.length;
 
-  OilHistoryEntry get lastVisit => visits.first;
+  /// Null until the car's history reaches this phone.
+  OilHistoryEntry? get lastVisit => visits.isEmpty ? null : visits.first;
 
   /// Returns null when no workshop has recorded a change for [car].
   static CustomerWorkshopLink? fromCar(OilReminderConfig car) {
@@ -43,6 +45,64 @@ class CustomerWorkshopLink {
       workshopName: name.isEmpty ? 'ورشتي' : name,
       mapsUrl: latest.workshopMapsUrl.trim(),
       visits: visits,
+    );
+  }
+}
+
+/// Everything «ورشتي» shows for one car.
+///
+/// With server data, the active link decides the workshop, and its counted
+/// visits and rules drive the loyalty card; a workshop that only asked to
+/// be linked is listed in [pending], never shown as the car's workshop.
+/// Without server data (local mode), the car's history decides, as before.
+class CustomerWorkshopView {
+  const CustomerWorkshopView({
+    this.link,
+    this.profile,
+    this.rules,
+    this.countedVisits,
+    this.pending = const [],
+    this.active,
+  });
+
+  final CustomerWorkshopLink? link;
+
+  /// From the server; null means load it from the device.
+  final WorkshopProfile? profile;
+  final List<LoyaltyRule>? rules;
+  final int? countedVisits;
+  final List<ServerWorkshopLink> pending;
+  final ServerWorkshopLink? active;
+
+  int get visitCount => countedVisits ?? link?.visitCount ?? 0;
+
+  static CustomerWorkshopView resolve(
+    OilReminderConfig car,
+    List<ServerWorkshopLink>? serverLinks,
+  ) {
+    if (serverLinks == null) {
+      return CustomerWorkshopView(link: CustomerWorkshopLink.fromCar(car));
+    }
+    final mine = serverLinks.where((l) => l.vehicleId == car.id).toList();
+    final pending = mine.where((l) => l.isPending).toList();
+    final active = mine.where((l) => l.isActive).firstOrNull;
+    if (active == null) return CustomerWorkshopView(pending: pending);
+    final visits = car.history
+        .where((e) => e.workshopId == active.workshop.id)
+        .toList()
+      ..sort((a, b) => b.changedAt.compareTo(a.changedAt));
+    return CustomerWorkshopView(
+      link: CustomerWorkshopLink(
+        workshopId: active.workshop.id,
+        workshopName: active.workshop.shopName,
+        mapsUrl: active.workshop.effectiveGoogleMapsUrl,
+        visits: visits,
+      ),
+      profile: active.workshop,
+      rules: active.rules,
+      countedVisits: active.countedVisits,
+      pending: pending,
+      active: active,
     );
   }
 }

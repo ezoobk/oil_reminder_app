@@ -4,7 +4,11 @@ import 'package:flutter/material.dart';
 import '../config/feature_flags.dart';
 import '../models/oil_reminder_config.dart';
 import '../models/user_settings.dart';
+import '../features/workshop/services/customer_workshop.dart';
+import '../features/workshop/services/customer_workshop_remote.dart';
+import '../services/car_outbox.dart';
 import '../services/car_sync_service.dart';
+import '../widgets/change_workshop_sheet.dart';
 import '../services/notification_service.dart';
 import '../services/storage_service.dart';
 import 'car_form_screen.dart';
@@ -24,6 +28,7 @@ class MainShell extends StatefulWidget {
     required this.onLoggedOut,
     this.onThemePreferenceChanged,
     this.carSync,
+    this.workshopRemote,
   });
 
   final UserAccount account;
@@ -34,6 +39,9 @@ class MainShell extends StatefulWidget {
   /// Overridden in tests.
   final CarSyncService? carSync;
 
+  /// Overridden in tests.
+  final CustomerWorkshopRemote? workshopRemote;
+
   @override
   State<MainShell> createState() => _MainShellState();
 }
@@ -43,6 +51,12 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
 
   final StorageService _storage = StorageService();
   late final CarSyncService _carSync = widget.carSync ?? CarSyncService();
+  late final CustomerWorkshopRemote _workshopRemote =
+      widget.workshopRemote ?? const SupabaseCustomerWorkshopRemote();
+
+  /// The cars' workshop links on the server; null in local mode or until
+  /// they are first read.
+  List<ServerWorkshopLink>? _serverLinks;
   Timer? _retryTimer;
   bool _hasUnsentChanges = false;
 
@@ -75,6 +89,45 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed && !_loading) _syncCars();
   }
 
+  bool get _linksOnServer =>
+      _workshopRemote.isEnabled && CarOutbox.isServerId(_account.id);
+
+  /// Reads which workshop each car is linked to, and pending requests.
+  /// Keeps the last answer when the server cannot be reached.
+  Future<void> _refreshWorkshopLinks() async {
+    if (!_linksOnServer) return;
+    try {
+      final links = await _workshopRemote.fetchLinks();
+      if (mounted) setState(() => _serverLinks = links);
+    } catch (e) {
+      debugPrint('MainShell: workshop links not refreshed: $e');
+    }
+  }
+
+  CustomerWorkshopView _workshopViewFor(OilReminderConfig car) =>
+      CustomerWorkshopView.resolve(car, _serverLinks);
+
+  Future<void> _respondToChange(
+    ServerWorkshopLink pending,
+    ChangeWorkshopDecision decision,
+  ) async {
+    try {
+      await _workshopRemote.respond(
+        pending.linkId,
+        approve: decision.approve,
+        reason: decision.reason,
+      );
+    } catch (e) {
+      _showMessage('لم يُرسل قرارك. تأكد من الاتصال وحاول مرة أخرى.');
+      return;
+    }
+    await _refreshWorkshopLinks();
+    await _syncCars();
+    _showMessage(decision.approve
+        ? 'أصبحت «${pending.workshop.shopName}» ورشة سيارتك.'
+        : 'بقيت ورشتك كما هي.');
+  }
+
   /// Sends local changes and shows cars changed on another device. Retries on
   /// its own while something is still waiting to be sent.
   Future<void> _syncCars() async {
@@ -86,6 +139,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       canMerge: () => mounted && (ModalRoute.of(context)?.isCurrent ?? true),
     );
     if (!mounted) return;
+    if (result.reachedServer) unawaited(_refreshWorkshopLinks());
     final merged = result.mergedCars;
     final selectedId =
         _selectedCarIndex < _cars.length ? _cars[_selectedCarIndex].id : null;
@@ -406,12 +460,14 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
             notificationsEnabled: _profile.notificationsEnabled,
             onUpdateReminder: _updateCustomReminder,
             onDeleteReminder: _deleteCustomReminder,
-            greetingName: _profile.displayName == const UserProfile().displayName
-                ? null
-                : _profile.displayName,
+            greetingName:
+                _profile.displayName == const UserProfile().displayName
+                    ? null
+                    : _profile.displayName,
             onOpenMyWorkshop: FeatureFlags.enableShopsTab
                 ? null
                 : () => setState(() => _tabIndex = 2),
+            workshopViewFor: _workshopViewFor,
           ),
           MyCarsScreen(
             cars: _cars,
@@ -440,6 +496,9 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                 setState(() => _selectedCarIndex = index);
               },
               onOpenHistory: _openHistory,
+              viewFor: _workshopViewFor,
+              onRespondToChange: _respondToChange,
+              reviewRemote: _linksOnServer ? _workshopRemote : null,
             ),
           SettingsScreen(
             profile: _profile,

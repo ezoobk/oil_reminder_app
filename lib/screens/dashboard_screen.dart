@@ -37,6 +37,7 @@ class DashboardScreen extends StatefulWidget {
     this.greetingName,
     this.onOpenMyWorkshop,
     this.workshopStorage,
+    this.workshopViewFor,
   });
 
   final List<OilReminderConfig> cars;
@@ -58,6 +59,9 @@ class DashboardScreen extends StatefulWidget {
   /// Opens the «ورشتي» tab from the workshop shortcut under the car card.
   final VoidCallback? onOpenMyWorkshop;
   final WorkshopStorageService? workshopStorage;
+
+  /// What «ورشتي» shows for a car; defaults to the car's local history.
+  final CustomerWorkshopView Function(OilReminderConfig car)? workshopViewFor;
 
   @override
   State<DashboardScreen> createState() => _DashboardScreenState();
@@ -728,6 +732,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
     final hasMultiple = cars.length > 1;
     final selected = cars[_clampedIndex];
+    final selectedView = widget.workshopViewFor?.call(selected) ??
+        CustomerWorkshopView.resolve(selected, null);
 
     return Scaffold(
       body: SafeArea(
@@ -845,12 +851,48 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     ),
                   ),
                 ),
-              if (CustomerWorkshopLink.fromCar(selected) case final link?)
+              for (final pending in selectedView.pending)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+                  child: Material(
+                    color: AddadColors.statusSoonBg,
+                    borderRadius: BorderRadius.circular(18),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(18),
+                      onTap: widget.onOpenMyWorkshop,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 12),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.swap_horiz,
+                                color: AddadColors.statusSoonText),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                '«${pending.workshop.shopName}» تطلب ربط سيارتك بها',
+                                style: const TextStyle(
+                                  color: AddadColors.statusSoonText,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                            const Icon(Icons.chevron_left,
+                                color: AddadColors.statusSoonText),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              if (selectedView.link case final link?)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
                   child: _WorkshopLinkTile(
-                    key: ValueKey('ws-${selected.id}'),
+                    key: ValueKey('ws-${selected.id}-${link.workshopId}'),
                     link: link,
+                    view: selectedView,
                     storage: widget.workshopStorage,
                     onTap: widget.onOpenMyWorkshop,
                   ),
@@ -1414,11 +1456,13 @@ class _WorkshopLinkTile extends StatefulWidget {
   const _WorkshopLinkTile({
     super.key,
     required this.link,
+    required this.view,
     this.storage,
     this.onTap,
   });
 
   final CustomerWorkshopLink link;
+  final CustomerWorkshopView view;
   final WorkshopStorageService? storage;
   final VoidCallback? onTap;
 
@@ -1436,13 +1480,14 @@ class _WorkshopLinkTileState extends State<_WorkshopLinkTile> {
   }
 
   Future<void> _load() async {
-    final storage = widget.storage ?? WorkshopStorageService();
-    final rules = await storage.loadLoyaltyRules(widget.link.workshopId);
+    final rules = widget.view.rules ??
+        await (widget.storage ?? WorkshopStorageService())
+            .loadLoyaltyRules(widget.link.workshopId);
     if (!mounted) return;
     setState(() {
       _progress = LoyaltyCardProgress.build(
         rules: rules,
-        completedVisits: widget.link.visitCount,
+        completedVisits: widget.view.visitCount,
       );
     });
   }

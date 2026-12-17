@@ -3,10 +3,12 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:oil_reminder_app/features/workshop/models/workshop_models.dart';
 import 'package:oil_reminder_app/features/workshop/services/customer_workshop.dart';
+import 'package:oil_reminder_app/features/workshop/services/customer_workshop_remote.dart';
 import 'package:oil_reminder_app/features/workshop/services/workshop_storage_service.dart';
 import 'package:oil_reminder_app/models/oil_reminder_config.dart';
 import 'package:oil_reminder_app/models/user_settings.dart';
 import 'package:oil_reminder_app/screens/my_workshop_screen.dart';
+import 'package:oil_reminder_app/widgets/change_workshop_sheet.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 OilHistoryEntry _visit(String id, DateTime at, int km, {String ws = 'ws-1'}) {
@@ -109,7 +111,7 @@ void main() {
       expect(link.workshopId, 'ws-1');
       expect(link.workshopName, 'مركز النخبة');
       expect(link.visitCount, 2);
-      expect(link.lastVisit.id, 'c');
+      expect(link.lastVisit?.id, 'c');
     });
   });
 
@@ -220,6 +222,105 @@ void main() {
       expect(mine, hasLength(1));
       expect(mine.single.rating, 4);
       expect(mine.single.comment, 'خدمة سريعة');
+    });
+  });
+
+  group('with server links', () {
+    ServerWorkshopLink link(String id, String status, String ws, int visits) =>
+        ServerWorkshopLink(
+          linkId: id,
+          vehicleId: 'car-1',
+          status: status,
+          workshop: WorkshopProfile(
+            id: ws,
+            shopName: ws == 'ws-1' ? 'مركز النخبة' : 'ورشة الأمل',
+            phoneNumber: '0911111111',
+            createdAt: DateTime(2026),
+          ),
+          rules: [_rule('gift', 5)],
+          countedVisits: visits,
+        );
+
+    test('a pending workshop is never shown as the car\'s workshop', () {
+      // ورشة الأمل recorded the latest change but is only pending.
+      final car = _car(history: [
+        _visit('a', DateTime(2026, 1, 1), 100000),
+        _visit('b', DateTime(2026, 6, 1), 105000, ws: 'ws-2'),
+      ]);
+      final view = CustomerWorkshopView.resolve(car, [
+        link('l1', 'active', 'ws-1', 4),
+        link('l2', 'pending', 'ws-2', 0),
+      ]);
+      expect(view.link?.workshopId, 'ws-1');
+      expect(view.link?.visits.map((v) => v.id), ['a']);
+      expect(view.visitCount, 4);
+      expect(view.pending.single.workshop.shopName, 'ورشة الأمل');
+    });
+
+    test('no active link means no workshop, whatever the history says', () {
+      final car = _car(history: [_visit('a', DateTime(2026, 1, 1), 100000)]);
+      final view = CustomerWorkshopView.resolve(car, const []);
+      expect(view.link, isNull);
+    });
+
+    testWidgets('the customer approves a pending workshop from ورشتي',
+        (tester) async {
+      tester.view.physicalSize = const Size(1170, 3600);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      final car = _car(history: [_visit('a', DateTime(2026, 1, 1), 100000)]);
+      final links = [
+        link('l1', 'active', 'ws-1', 3),
+        link('l2', 'pending', 'ws-2', 0),
+      ];
+      final answers = <(String, bool, String)>[];
+      await tester.pumpWidget(_app(MyWorkshopScreen(
+        cars: [car],
+        account: _customer(),
+        selectedIndex: 0,
+        onSelectedIndexChanged: (_) {},
+        viewFor: (c) => CustomerWorkshopView.resolve(c, links),
+        onRespondToChange: (pending, decision) async =>
+            answers.add((pending.linkId, decision.approve, decision.reason)),
+      )));
+      await tester.pumpAndSettle();
+
+      // Server data: three counted visits, rules from the server.
+      expect(find.textContaining('بقيت زيارتان على'), findsOneWidget);
+      expect(find.text('«ورشة الأمل» تطلب ربط سيارتك بها'), findsOneWidget);
+
+      await tester.tap(find.text('مراجعة الطلب'));
+      await tester.pumpAndSettle();
+      expect(find.text('تغيير ورشتك؟'), findsOneWidget);
+      expect(find.text('ستفقد تقدمك في مركز النخبة'), findsOneWidget);
+      expect(find.text('3 من 5 زيارات'), findsOneWidget);
+
+      await tester.tap(find.text('السعر'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('متابعة التغيير وفقدان التقدم'));
+      await tester.pumpAndSettle();
+      expect(answers, [('l2', true, 'السعر')]);
+    });
+
+    testWidgets('keeping the workshop sends a refusal', (tester) async {
+      final car = _car();
+      final links = [link('l2', 'pending', 'ws-2', 0)];
+      ChangeWorkshopDecision? got;
+      await tester.pumpWidget(_app(MyWorkshopScreen(
+        cars: [car],
+        account: _customer(),
+        selectedIndex: 0,
+        onSelectedIndexChanged: (_) {},
+        viewFor: (c) => CustomerWorkshopView.resolve(c, links),
+        onRespondToChange: (pending, decision) async => got = decision,
+      )));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('مراجعة الطلب'));
+      await tester.pumpAndSettle();
+      // No current workshop: the sheet offers a plain refusal.
+      await tester.tap(find.text('رفض الطلب'));
+      await tester.pumpAndSettle();
+      expect(got?.approve, isFalse);
     });
   });
 }

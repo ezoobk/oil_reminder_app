@@ -3,6 +3,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../features/workshop/models/workshop_models.dart';
 import '../features/workshop/services/customer_workshop.dart';
+import '../features/workshop/services/customer_workshop_remote.dart';
 import '../features/workshop/services/workshop_storage_service.dart';
 import '../models/oil_reminder_config.dart';
 import '../models/user_settings.dart';
@@ -10,6 +11,7 @@ import '../services/analytics_service.dart';
 import '../services/reminder_calculator.dart';
 import '../theme/addad_theme.dart';
 import '../widgets/car_qr_code_widget.dart';
+import '../widgets/change_workshop_sheet.dart';
 
 /// «ورشتي»: the customer's workshop, loyalty card and private review.
 ///
@@ -24,6 +26,9 @@ class MyWorkshopScreen extends StatefulWidget {
     required this.onSelectedIndexChanged,
     this.onOpenHistory,
     this.workshopStorage,
+    this.viewFor,
+    this.onRespondToChange,
+    this.reviewRemote,
   });
 
   final List<OilReminderConfig> cars;
@@ -32,6 +37,18 @@ class MyWorkshopScreen extends StatefulWidget {
   final ValueChanged<int> onSelectedIndexChanged;
   final VoidCallback? onOpenHistory;
   final WorkshopStorageService? workshopStorage;
+
+  /// What to show for a car; defaults to the car's local history.
+  final CustomerWorkshopView Function(OilReminderConfig car)? viewFor;
+
+  /// Answers a workshop's request to be linked (see [showChangeWorkshopSheet]).
+  final Future<void> Function(
+    ServerWorkshopLink pending,
+    ChangeWorkshopDecision decision,
+  )? onRespondToChange;
+
+  /// Sends reviews to the server when enabled; otherwise they stay local.
+  final CustomerWorkshopRemote? reviewRemote;
 
   @override
   State<MyWorkshopScreen> createState() => _MyWorkshopScreenState();
@@ -63,13 +80,32 @@ class _MyWorkshopScreenState extends State<MyWorkshopScreen> {
     });
   }
 
+  Future<void> _reviewPending(
+    ServerWorkshopLink pending,
+    CustomerWorkshopView view,
+  ) async {
+    final decision = await showChangeWorkshopSheet(
+      context,
+      newWorkshopName: pending.workshop.shopName,
+      current: view,
+    );
+    if (decision == null || widget.onRespondToChange == null) return;
+    await widget.onRespondToChange!(pending, decision);
+  }
+
   @override
   Widget build(BuildContext context) {
     final car = _car;
-    final link = car == null ? null : CustomerWorkshopLink.fromCar(car);
-    if (link != null) _ensureLoaded(link.workshopId);
-    final profile =
-        link != null && _profile?.id == link.workshopId ? _profile : null;
+    final view = car == null
+        ? const CustomerWorkshopView()
+        : (widget.viewFor?.call(car) ??
+            CustomerWorkshopView.resolve(car, null));
+    final link = view.link;
+    // Server data comes with the view; local mode reads the device.
+    if (link != null && view.profile == null) _ensureLoaded(link.workshopId);
+    final profile = view.profile ??
+        (link != null && _profile?.id == link.workshopId ? _profile : null);
+    final rules = view.rules ?? _rules;
 
     return Scaffold(
       appBar: AppBar(title: const Text('ورشتي')),
@@ -86,6 +122,13 @@ class _MyWorkshopScreenState extends State<MyWorkshopScreen> {
               ),
               const SizedBox(height: 14),
             ],
+            for (final pending in view.pending) ...[
+              _PendingRequestBanner(
+                workshopName: pending.workshop.shopName,
+                onReview: () => _reviewPending(pending, view),
+              ),
+              const SizedBox(height: 14),
+            ],
             if (car == null)
               const _NoCarState()
             else if (link == null)
@@ -94,25 +137,29 @@ class _MyWorkshopScreenState extends State<MyWorkshopScreen> {
               _LoyaltyCard(
                 link: link,
                 car: car,
+                visitCount: view.visitCount,
                 progress: LoyaltyCardProgress.build(
-                  rules: _rules,
-                  completedVisits: link.visitCount,
+                  rules: rules,
+                  completedVisits: view.visitCount,
                 ),
               ),
               const SizedBox(height: 14),
               _ContactCard(link: link, profile: profile),
-              const SizedBox(height: 14),
-              _ReviewCard(
-                key: ValueKey('review-${link.workshopId}'),
-                link: link,
-                account: widget.account,
-                storage: _workshopStorage,
-              ),
-              const SizedBox(height: 14),
-              _VisitsCard(
-                link: link,
-                onOpenHistory: widget.onOpenHistory,
-              ),
+              if (link.lastVisit != null) ...[
+                const SizedBox(height: 14),
+                _ReviewCard(
+                  key: ValueKey('review-${link.workshopId}'),
+                  link: link,
+                  account: widget.account,
+                  storage: _workshopStorage,
+                  remote: widget.reviewRemote,
+                ),
+                const SizedBox(height: 14),
+                _VisitsCard(
+                  link: link,
+                  onOpenHistory: widget.onOpenHistory,
+                ),
+              ],
               const SizedBox(height: 4),
               Center(
                 child: TextButton(
@@ -221,11 +268,13 @@ class _LoyaltyCard extends StatelessWidget {
   const _LoyaltyCard({
     required this.link,
     required this.car,
+    required this.visitCount,
     required this.progress,
   });
 
   final CustomerWorkshopLink link;
   final OilReminderConfig car;
+  final int visitCount;
   final LoyaltyCardProgress? progress;
 
   @override
@@ -271,7 +320,9 @@ class _LoyaltyCard extends StatelessWidget {
             const SizedBox(height: 14),
             if (p == null)
               Text(
-                'سجّلت ${arabicVisitCount(link.visitCount)} في هذه الورشة.',
+                visitCount == 0
+                    ? 'تبدأ بطاقة الولاء مع أول تغييرة تسجّلها الورشة.'
+                    : 'سجّلت ${arabicVisitCount(visitCount)} في هذه الورشة.',
                 style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
               )
             else ...[
@@ -575,11 +626,13 @@ class _ReviewCard extends StatefulWidget {
     required this.link,
     required this.account,
     required this.storage,
+    this.remote,
   });
 
   final CustomerWorkshopLink link;
   final UserAccount account;
   final WorkshopStorageService storage;
+  final CustomerWorkshopRemote? remote;
 
   @override
   State<_ReviewCard> createState() => _ReviewCardState();
@@ -606,6 +659,25 @@ class _ReviewCardState extends State<_ReviewCard> {
     }
     setState(() => _sending = true);
     final account = widget.account;
+    final remote = widget.remote;
+    if (remote != null && remote.isEnabled) {
+      try {
+        await remote.submitReview(
+          workshopId: widget.link.workshopId,
+          rating: _rating,
+          comment: _comment.text.trim(),
+        );
+      } catch (_) {
+        if (!mounted) return;
+        setState(() => _sending = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('لم تُرسل الملاحظة. تأكد من الاتصال وحاول مرة أخرى.'),
+          ),
+        );
+        return;
+      }
+    }
     await widget.storage.submitWorkshopReview(
       WorkshopReview(
         id: 'rev-${account.id}-${widget.link.workshopId}',
@@ -632,7 +704,7 @@ class _ReviewCardState extends State<_ReviewCard> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final last = widget.link.lastVisit;
+    final last = widget.link.lastVisit!;
     final service = last.oilFilterChanged ? 'تغيير زيت وفلتر' : 'تغيير زيت';
 
     if (_sent) {
@@ -805,6 +877,52 @@ class _VisitsCard extends StatelessWidget {
             ],
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// A workshop scanned the car and asks to become its workshop.
+class _PendingRequestBanner extends StatelessWidget {
+  const _PendingRequestBanner({
+    required this.workshopName,
+    required this.onReview,
+  });
+
+  final String workshopName;
+  final VoidCallback onReview;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AddadColors.statusSoonBg,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.swap_horiz, color: AddadColors.statusSoonText),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              '«$workshopName» تطلب ربط سيارتك بها',
+              style: const TextStyle(
+                color: AddadColors.statusSoonText,
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          TextButton(
+            onPressed: onReview,
+            style: TextButton.styleFrom(
+              foregroundColor: AddadColors.statusSoonText,
+              minimumSize: const Size(0, 44),
+            ),
+            child: const Text('مراجعة الطلب'),
+          ),
+        ],
       ),
     );
   }

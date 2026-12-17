@@ -1,6 +1,8 @@
-// Runs SupabaseWorkshopRemote against a real PostgREST on the local test
-// database. Skipped unless ADDAD_PGRST_URL, ADDAD_WS_TOKEN and
-// ADDAD_WS_ID are set (see supabase/README.md, «اختبار مع PostgREST»).
+// Runs the app's Supabase clients against a real PostgREST on the local test
+// database, as one flow: workshop A records, workshop B asks, the customer
+// approves and reviews. Skipped unless ADDAD_PGRST_URL, ADDAD_WS_TOKEN,
+// ADDAD_WS_ID, ADDAD_WS2_TOKEN and ADDAD_CUST_TOKEN are set
+// (see supabase/README.md, «اختبار مع PostgREST»).
 //
 // Expects the seed in supabase/tests/pgrst_seed.sql: one active workshop,
 // one customer with one car (30000000-…-0001) and no changes yet.
@@ -8,6 +10,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:oil_reminder_app/features/workshop/models/workshop_models.dart';
+import 'package:oil_reminder_app/features/workshop/services/customer_workshop_remote.dart';
 import 'package:oil_reminder_app/features/workshop/services/workshop_remote.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
@@ -17,16 +20,32 @@ void main() {
   final url = env['ADDAD_PGRST_URL'];
   final token = env['ADDAD_WS_TOKEN'];
   final workshopId = env['ADDAD_WS_ID'];
-  final skip = url == null || token == null || workshopId == null
+  final token2 = env['ADDAD_WS2_TOKEN'];
+  final custToken = env['ADDAD_CUST_TOKEN'];
+  final skip = url == null ||
+          token == null ||
+          workshopId == null ||
+          token2 == null ||
+          custToken == null
       ? 'no local PostgREST'
       : null;
+  const customerId = '00000000-0000-0000-0000-0000000000a1';
   const carId = '30000000-0000-0000-0000-000000000001';
 
   late SupabaseWorkshopRemote remote;
+  late SupabaseWorkshopRemote remote2;
+  late SupabaseCustomerWorkshopRemote customer;
   setUpAll(() {
     if (skip != null) return;
     remote = SupabaseWorkshopRemote(
       client: SupabaseClient(url!, 'anon', accessToken: () async => token),
+    );
+    remote2 = SupabaseWorkshopRemote(
+      client: SupabaseClient(url, 'anon', accessToken: () async => token2),
+    );
+    customer = SupabaseCustomerWorkshopRemote(
+      client: SupabaseClient(url, 'anon', accessToken: () async => custToken),
+      userId: customerId,
     );
   });
 
@@ -136,6 +155,60 @@ void main() {
       ),
       throwsA(isA<WorkshopRemoteRejected>()
           .having((e) => e.code, 'code', 'vehicle_not_found')),
+    );
+  }, skip: skip);
+
+  test('the customer sees their workshop, its rules and counted visits',
+      () async {
+    final links = await customer.fetchLinks();
+    expect(links, hasLength(1));
+    final l = links.single;
+    expect(l.isActive, isTrue);
+    expect(l.vehicleId, carId);
+    expect(l.workshop.shopName, 'ورشة أ');
+    expect(l.countedVisits, 2);
+    expect(l.rules.single.giftTitle, 'فلتر زيت مجاني');
+  }, skip: skip);
+
+  test('workshop B asks; the customer approves; the car moves', () async {
+    final asked = await remote2.recordOilChange(
+      logId: const Uuid().v4(),
+      vehicleId: carId,
+      odometerKm: 111000,
+      performedOn: DateTime.now(),
+      oilBrand: 'Shell',
+      oilType: '5W-30',
+      oilFilterChanged: true,
+      airFilterChanged: false,
+      nextIntervalKm: 5000,
+      nextIntervalMonths: 6,
+    );
+    expect(asked.isPending, isTrue);
+
+    var links = await customer.fetchLinks();
+    final pending = links.singleWhere((l) => l.isPending);
+    expect(pending.workshop.shopName, 'ورشة ب');
+    expect(pending.countedVisits, 0);
+
+    await customer.respond(pending.linkId, approve: true, reason: 'السعر');
+    links = await customer.fetchLinks();
+    expect(links, hasLength(1));
+    expect(links.single.workshop.shopName, 'ورشة ب');
+    expect(links.single.isActive, isTrue);
+    expect(links.single.countedVisits, 1);
+  }, skip: skip);
+
+  test('a private review is saved, then changed, for a visited workshop',
+      () async {
+    await customer.submitReview(
+      workshopId: workshopId!,
+      rating: 3,
+      comment: 'جيد',
+    );
+    await customer.submitReview(
+      workshopId: workshopId,
+      rating: 5,
+      comment: 'ممتاز',
     );
   }, skip: skip);
 }
