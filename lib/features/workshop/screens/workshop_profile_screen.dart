@@ -70,10 +70,8 @@ class _WorkshopProfileScreenState extends State<WorkshopProfileScreen> {
     final phoneCtrl = TextEditingController(text: widget.workshop.phoneNumber);
     final cityCtrl = TextEditingController(text: widget.workshop.city);
     final addressCtrl = TextEditingController(text: widget.workshop.address);
-    final hoursCtrl =
-        TextEditingController(text: widget.workshop.workingHours);
-    final mapsCtrl =
-        TextEditingController(text: widget.workshop.googleMapsUrl);
+    final hoursCtrl = TextEditingController(text: widget.workshop.workingHours);
+    final mapsCtrl = TextEditingController(text: widget.workshop.googleMapsUrl);
     final latCtrl = TextEditingController(
       text: widget.workshop.latitude?.toString() ?? '',
     );
@@ -542,7 +540,8 @@ class _WorkshopProfileScreenState extends State<WorkshopProfileScreen> {
             const SizedBox(height: 16),
             Row(
               children: [
-                Icon(Icons.group_outlined, size: 20, color: colorScheme.primary),
+                Icon(Icons.group_outlined,
+                    size: 20, color: colorScheme.primary),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(

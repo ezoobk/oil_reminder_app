@@ -83,3 +83,18 @@ update public.workshops set status = 'active' where shop_name = 'اسم الور
 ## اختبار الهجرات محلياً
 
 على قاعدة Postgres محلية **فارغة** (لا على مشروع Supabase): شغّل `tests/supabase_stub.sql`، ثم ملفات `migrations` بالترتيب، ثم أحد ملفي الاختبار: `tests/rls_and_sync_test.sql` أو `tests/workshop_links_test.sql` (كل ملف على قاعدة فارغة خاصة به). يتوقف الاختبار عند أول خطأ.
+
+## اختبار مع PostgREST (اختياري)
+
+`test/integration/workshop_remote_pgrst_test.dart` يشغّل كود الورشة الحقيقي على خادم PostgREST محلي، ويُتخطّى تلقائياً بدونه.
+
+1. قاعدة Postgres فارغة: `tests/supabase_stub.sql` ثم الهجرات بالترتيب ثم `tests/pgrst_seed.sql`.
+2. شغّل [PostgREST](https://github.com/PostgREST/postgrest/releases) على هذه القاعدة بالدور `authenticator` (كلمة المرور في ملف البذرة) وبسرّ JWT من اختيارك، وخلف مسار `/rest/v1` كما في Supabase.
+3. أنشئ رمز JWT للورشة (`sub` = `00000000-0000-0000-0000-0000000000b1`، `role` = `authenticated`) موقّعاً بالسرّ نفسه.
+4. شغّل:
+
+```
+ADDAD_PGRST_URL=http://127.0.0.1:54321 ADDAD_WS_TOKEN=<الرمز> ADDAD_WS_ID=<معرّف الورشة> \
+  flutter test test/integration/workshop_remote_pgrst_test.dart
+```
+

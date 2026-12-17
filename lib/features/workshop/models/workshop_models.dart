@@ -144,7 +144,8 @@ class WorkshopProfile {
         city: 'طرابلس',
         address: 'طريق المطار - قرب جسر السواني',
         workingHours: 'يومياً 9:00 ص - 10:00 م',
-        description: 'خدمة تغيير زيت سريعة خلال 15 دقيقة مع فحص البطارية مجاناً',
+        description:
+            'خدمة تغيير زيت سريعة خلال 15 دقيقة مع فحص البطارية مجاناً',
         googleMapsUrl: 'https://maps.google.com/?q=32.8450,13.1680',
         latitude: 32.8450,
         longitude: 13.1680,
@@ -160,7 +161,8 @@ class WorkshopProfile {
         city: 'مصراتة',
         address: 'شارع طرابلس - مقابل سوق السيارات',
         workingHours: 'السبت - الخميس 8:30 ص - 8:00 م',
-        description: 'زيوت تخليقية بالكامل للسيارات الحديثة والهجينة وبرامج ولاء مميزة',
+        description:
+            'زيوت تخليقية بالكامل للسيارات الحديثة والهجينة وبرامج ولاء مميزة',
         googleMapsUrl: 'https://maps.google.com/?q=32.3754,15.0925',
         latitude: 32.3754,
         longitude: 15.0925,
@@ -204,8 +206,7 @@ class WorkshopProfile {
       latitude: clearLatitude ? null : (latitude ?? this.latitude),
       longitude: clearLongitude ? null : (longitude ?? this.longitude),
       logoBase64: clearLogo ? '' : (logoBase64 ?? this.logoBase64),
-      loyaltyTrackingScope:
-          loyaltyTrackingScope ?? this.loyaltyTrackingScope,
+      loyaltyTrackingScope: loyaltyTrackingScope ?? this.loyaltyTrackingScope,
       isCertified: isCertified ?? this.isCertified,
       createdAt: createdAt ?? this.createdAt,
     );
@@ -251,8 +252,7 @@ class WorkshopProfile {
         json['loyaltyTrackingScope'] as String?,
       ),
       isCertified: (json['isCertified'] as bool?) ?? true,
-      createdAt:
-          DateTime.tryParse((json['createdAt'] as String?) ?? '') ?? now,
+      createdAt: DateTime.tryParse((json['createdAt'] as String?) ?? '') ?? now,
     );
   }
 }
@@ -286,13 +286,15 @@ class LoyaltyRule {
     switch (rewardType) {
       case LoyaltyRewardType.percentageDiscount:
         final val = discountValue ?? 0;
-        final formatted =
-            val == val.roundToDouble() ? val.toInt().toString() : val.toString();
+        final formatted = val == val.roundToDouble()
+            ? val.toInt().toString()
+            : val.toString();
         return 'خصم $formatted%';
       case LoyaltyRewardType.fixedDiscount:
         final val = discountValue ?? 0;
-        final formatted =
-            val == val.roundToDouble() ? val.toInt().toString() : val.toString();
+        final formatted = val == val.roundToDouble()
+            ? val.toInt().toString()
+            : val.toString();
         return 'خصم $formatted د.ل';
       case LoyaltyRewardType.freeGift:
         return giftTitle.trim().isNotEmpty ? giftTitle.trim() : 'هدية مجانية';
@@ -406,8 +408,7 @@ class LoyaltyRule {
       discountValue: (json['discountValue'] as num?)?.toDouble(),
       giftTitle: ((json['giftTitle'] as String?) ?? '').trim(),
       isActive: (json['isActive'] as bool?) ?? true,
-      createdAt:
-          DateTime.tryParse((json['createdAt'] as String?) ?? '') ?? now,
+      createdAt: DateTime.tryParse((json['createdAt'] as String?) ?? '') ?? now,
     );
   }
 }
@@ -750,8 +751,7 @@ class WorkshopReview {
       authorName: rawName.isNotEmpty ? rawName : 'عميل التطبيق',
       rating: ((json['rating'] as num?)?.toInt() ?? 5).clamp(1, 5),
       comment: ((json['comment'] as String?) ?? '').trim(),
-      createdAt:
-          DateTime.tryParse((json['createdAt'] as String?) ?? '') ?? now,
+      createdAt: DateTime.tryParse((json['createdAt'] as String?) ?? '') ?? now,
     );
   }
 

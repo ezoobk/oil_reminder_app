@@ -3,6 +3,7 @@ import '../../../models/user_settings.dart';
 import '../../../services/reminder_calculator.dart';
 import '../../../services/storage_service.dart';
 import '../models/workshop_models.dart';
+import '../services/workshop_remote.dart';
 import '../services/workshop_storage_service.dart';
 import 'loyalty_rules_screen.dart';
 import 'qr_scan_service_screen.dart';
@@ -17,12 +18,16 @@ class WorkshopShell extends StatefulWidget {
     required this.onAccountUpdated,
     required this.onLoggedOut,
     this.onThemePreferenceChanged,
+    this.remote = const SupabaseWorkshopRemote(),
   });
 
   final UserAccount account;
   final ValueChanged<UserAccount> onAccountUpdated;
   final VoidCallback onLoggedOut;
   final ValueChanged<AppThemePreference>? onThemePreferenceChanged;
+
+  /// Server side; records, customers and rules come from here when enabled.
+  final WorkshopRemote remote;
 
   @override
   State<WorkshopShell> createState() => _WorkshopShellState();
@@ -53,12 +58,22 @@ class _WorkshopShellState extends State<WorkshopShell> {
     _loadWorkshopData();
   }
 
+  bool get _onServer => widget.remote.isEnabledFor(_workshopId);
+
   Future<void> _loadWorkshopData() async {
     final workshop = await _workshopStorage.loadWorkshopProfile(_workshopId);
-    final rules = await _workshopStorage.loadLoyaltyRules(_workshopId);
-    final records = await _workshopStorage.loadServiceRecords(_workshopId);
+    var rules = await _workshopStorage.loadLoyaltyRules(_workshopId);
+    var records = await _workshopStorage.loadServiceRecords(_workshopId);
     final staff = await _workshopStorage.loadStaffAccounts(_workshopId);
-    final contacts = await _loadCustomerContacts();
+    var contacts = await _loadCustomerContacts();
+    if (_onServer) {
+      final data = await _fetchFromServer(localRules: rules);
+      if (data != null) {
+        records = data.records;
+        rules = data.rules;
+        contacts = {...contacts, ...data.contacts};
+      }
+    }
     if (!mounted) return;
     setState(() {
       _contacts = contacts;
@@ -68,6 +83,32 @@ class _WorkshopShellState extends State<WorkshopShell> {
       _staffAccounts = staff;
       _loading = false;
     });
+  }
+
+  /// Reads records, customers and rules from the server and keeps a copy on
+  /// the device for offline viewing. Rules made before the server existed are
+  /// uploaded once. Returns null when the server cannot be reached.
+  Future<WorkshopRemoteData?> _fetchFromServer({
+    required List<LoyaltyRule> localRules,
+  }) async {
+    try {
+      var data = await widget.remote.fetch(_workshopId);
+      if (data.rules.isEmpty && localRules.isNotEmpty) {
+        final uploaded = await widget.remote.saveRules(_workshopId, localRules);
+        data = WorkshopRemoteData(
+          records: data.records,
+          contacts: data.contacts,
+          rules: uploaded,
+        );
+      }
+      await _workshopStorage.saveServiceRecords(_workshopId, data.records);
+      await _workshopStorage.saveLoyaltyRules(_workshopId, data.rules);
+      return data;
+    } catch (e) {
+      debugPrint(
+          'WorkshopShell: server unreachable, showing the copy on this device: $e');
+      return null;
+    }
   }
 
   /// Names and phones of customers who have an account on this device.
@@ -102,15 +143,36 @@ class _WorkshopShellState extends State<WorkshopShell> {
           existingRecords: _records,
           storage: _workshopStorage,
           initialQrData: initialQrData,
+          remote: widget.remote,
         ),
       ),
     );
     if (result == null) return;
-    final updatedRecords = await _workshopStorage.loadServiceRecords(
+    var updatedRecords = await _workshopStorage.loadServiceRecords(
       _workshopId,
     );
+    if (_onServer) {
+      final data = await _fetchFromServer(localRules: _rules);
+      if (data != null) {
+        updatedRecords = data.records;
+        _contacts = {..._contacts, ...data.contacts};
+      }
+    }
     if (!mounted) return;
     setState(() => _records = updatedRecords);
+    if (result.pendingApproval) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'حُفظت التغييرة في سجل الزبون. السيارة مربوطة بورشة أخرى، '
+            'فتُحتسب الزيارة في بطاقة الولاء حين يوافق الزبون على ورشتك.',
+          ),
+          behavior: SnackBarBehavior.floating,
+          duration: Duration(seconds: 6),
+        ),
+      );
+      return;
+    }
 
     final rewardText = result.record.hasAppliedReward
         ? ' • تم صرف المكافأة: ${result.record.appliedRewardLabel}'
@@ -142,7 +204,26 @@ class _WorkshopShellState extends State<WorkshopShell> {
 
   Future<void> _updateRules(List<LoyaltyRule> nextRules) async {
     setState(() => _rules = nextRules);
-    await _workshopStorage.saveLoyaltyRules(_workshopId, nextRules);
+    var saved = nextRules;
+    if (_onServer) {
+      try {
+        saved = await widget.remote.saveRules(_workshopId, nextRules);
+        if (mounted) setState(() => _rules = saved);
+      } catch (e) {
+        debugPrint('WorkshopShell: rules not saved on the server: $e');
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'حُفظت القواعد على هذا الجهاز فقط. تأكد من الاتصال واحفظها مجدداً.',
+              ),
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+        }
+      }
+    }
+    await _workshopStorage.saveLoyaltyRules(_workshopId, saved);
   }
 
   Future<void> _updateTrackingScope(LoyaltyTrackingScope scope) async {

@@ -68,7 +68,8 @@ class DueEstimator {
     final last = sorted.first;
     final lastDay = _day(last.servicedAt);
 
-    final byDate = ReminderCalculator.addMonths(lastDay, last.nextIntervalMonths);
+    final byDate =
+        ReminderCalculator.addMonths(lastDay, last.nextIntervalMonths);
 
     // Average driving between the oldest and newest visit of this car.
     double? daily;

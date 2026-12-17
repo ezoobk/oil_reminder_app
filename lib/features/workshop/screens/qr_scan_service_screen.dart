@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:uuid/uuid.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import '../../../models/oil_reminder_config.dart';
 import '../../../models/user_settings.dart';
@@ -7,6 +8,7 @@ import '../../../services/reminder_calculator.dart';
 import '../../../widgets/oil_combo_field.dart';
 import '../models/workshop_models.dart';
 import '../services/loyalty_engine.dart';
+import '../services/workshop_remote.dart';
 import '../services/workshop_storage_service.dart';
 
 class QrScanServiceScreen extends StatefulWidget {
@@ -18,6 +20,7 @@ class QrScanServiceScreen extends StatefulWidget {
     required this.existingRecords,
     required this.storage,
     this.initialQrData,
+    this.remote,
   });
 
   final WorkshopProfile workshop;
@@ -26,6 +29,10 @@ class QrScanServiceScreen extends StatefulWidget {
   final List<WorkshopServiceRecord> existingRecords;
   final WorkshopStorageService storage;
   final CarQrData? initialQrData;
+
+  /// When set and enabled, the change is recorded on the server, which
+  /// counts the visit and the reward.
+  final WorkshopRemote? remote;
 
   @override
   State<QrScanServiceScreen> createState() => _QrScanServiceScreenState();
@@ -48,6 +55,10 @@ class _QrScanServiceScreenState extends State<QrScanServiceScreen> {
   LoyaltyEvaluationResult? _loyaltyEval;
   bool _applyReward = true;
   LoyaltyRule? _selectedReward;
+
+  /// One id per change on this screen, so a retry after a lost connection
+  /// does not record it twice.
+  final String _logId = const Uuid().v4();
 
   DateTime _servicedAt = DateTime.now();
   String _oilBrand = '';
@@ -179,6 +190,11 @@ class _QrScanServiceScreenState extends State<QrScanServiceScreen> {
     final rewardToApply = _applyReward ? _selectedReward : null;
 
     setState(() => _saving = true);
+    final remote = widget.remote;
+    if (remote != null && remote.isEnabledFor(widget.workshop.id)) {
+      await _submitRemote(remote, odometer: odometer, price: price);
+      return;
+    }
     try {
       final result = await widget.storage.recordOilChangeService(
         workshop: widget.workshop,
@@ -208,6 +224,74 @@ class _QrScanServiceScreenState extends State<QrScanServiceScreen> {
           behavior: SnackBarBehavior.floating,
         ),
       );
+    }
+  }
+
+  Future<void> _submitRemote(
+    WorkshopRemote remote, {
+    required int odometer,
+    required double? price,
+  }) async {
+    final qr = _qrData!;
+    void fail(String message) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
+      );
+    }
+
+    if (!Uuid.isValidUUID(
+        fromString: qr.carId, validationMode: ValidationMode.nonStrict)) {
+      fail('هذا رمز قديم. اطلب من الزبون فتح التطبيق ليحدّث رمز سيارته، '
+          'ثم امسحه مجدداً.');
+      return;
+    }
+    try {
+      final res = await remote.recordOilChange(
+        logId: _logId,
+        vehicleId: qr.carId,
+        odometerKm: odometer,
+        performedOn: _servicedAt,
+        oilBrand: _oilBrand,
+        oilType: _oilType,
+        oilFilterChanged: _oilFilterChanged,
+        airFilterChanged: _airFilterChanged,
+        nextIntervalKm: _nextIntervalKm,
+        nextIntervalMonths: _nextIntervalMonths,
+        notes: _notesCtrl.text.trim(),
+        costLyd: price,
+      );
+      if (!mounted) return;
+      Navigator.of(context).pop(RecordServiceResult(
+        record: WorkshopServiceRecord(
+          id: _logId,
+          workshopId: widget.workshop.id,
+          customerUsername: qr.username,
+          carId: qr.carId,
+          carCode: qr.code,
+          carSummary: qr.displayCarName,
+          plateNumber: qr.plate,
+          servicedAt: _servicedAt,
+          odometerKm: odometer,
+          oilBrand: _oilBrand,
+          oilType: _oilType,
+          oilFilterChanged: _oilFilterChanged,
+          airFilterChanged: _airFilterChanged,
+          nextIntervalKm: _nextIntervalKm,
+          nextIntervalMonths: _nextIntervalMonths,
+          price: price,
+          visitNumber: res.visitNumber ?? 0,
+          appliedRewardLabel: res.rewards.join(' + '),
+        ),
+        syncedToLocalCustomerCar: false,
+        pendingApproval: res.isPending,
+      ));
+    } on WorkshopRemoteRejected catch (e) {
+      fail(e.arabicMessage);
+    } catch (_) {
+      fail('لا اتصال بالخادم، فلم تُحفظ التغييرة. تأكد من الاتصال واضغط حفظ '
+          'مرة أخرى.');
     }
   }
 
@@ -641,7 +725,8 @@ class _QrScanServiceScreenState extends State<QrScanServiceScreen> {
                       .map(
                         (km) => DropdownMenuItem(
                           value: km,
-                          child: Text('${ReminderCalculator.formatNumber(km)} كم'),
+                          child:
+                              Text('${ReminderCalculator.formatNumber(km)} كم'),
                         ),
                       )
                       .toList(),

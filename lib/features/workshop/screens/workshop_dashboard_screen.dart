@@ -108,9 +108,8 @@ class WorkshopDashboardScreen extends StatelessWidget {
                       maxLines: 2,
                       style: TextStyle(
                         fontSize: 12,
-                        color: outlined
-                            ? theme.colorScheme.onSurfaceVariant
-                            : fg,
+                        color:
+                            outlined ? theme.colorScheme.onSurfaceVariant : fg,
                       ),
                     ),
                   ],
@@ -157,7 +156,8 @@ class WorkshopDashboardScreen extends StatelessWidget {
                           ),
                         ),
                       ]),
-                      style: TextStyle(color: AddadColors.surface, fontSize: 18),
+                      style:
+                          TextStyle(color: AddadColors.surface, fontSize: 18),
                     ),
                     const Spacer(),
                     if (onOpenProfile != null)
@@ -372,7 +372,8 @@ class _RecentRecordCard extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
                 decoration: BoxDecoration(
                   color: const Color(0xFFE3EAE8),
                   borderRadius: BorderRadius.circular(999),

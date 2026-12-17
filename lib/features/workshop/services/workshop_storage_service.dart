@@ -22,10 +22,15 @@ class RecordServiceResult {
   const RecordServiceResult({
     required this.record,
     required this.syncedToLocalCustomerCar,
+    this.pendingApproval = false,
   });
 
   final WorkshopServiceRecord record;
   final bool syncedToLocalCustomerCar;
+
+  /// The car belongs to another workshop: the change is saved in the
+  /// customer's history, and the visit counts once the customer approves.
+  final bool pendingApproval;
 }
 
 class WorkshopStorageService {
@@ -459,7 +464,8 @@ class WorkshopStorageService {
             car.copyWith(
               lastChangeDate: servicedAt,
               lastChangeKm: odometerKm,
-              currentKm: odometerKm > car.currentKm ? odometerKm : car.currentKm,
+              currentKm:
+                  odometerKm > car.currentKm ? odometerKm : car.currentKm,
               currentKmUpdatedAt: now,
               intervalKm: nextIntervalKm,
               intervalMonths: nextIntervalMonths,

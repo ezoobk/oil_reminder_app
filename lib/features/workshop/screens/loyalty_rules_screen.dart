@@ -128,10 +128,10 @@ class _LoyaltyRulesScreenState extends State<LoyaltyRulesScreen> {
                             decimal: true,
                           ),
                           decoration: InputDecoration(
-                            labelText:
-                                rewardType == LoyaltyRewardType.percentageDiscount
-                                    ? 'نسبة الخصم (%) *'
-                                    : 'قيمة الخصم *',
+                            labelText: rewardType ==
+                                    LoyaltyRewardType.percentageDiscount
+                                ? 'نسبة الخصم (%) *'
+                                : 'قيمة الخصم *',
                             border: const OutlineInputBorder(),
                           ),
                           validator: (v) {

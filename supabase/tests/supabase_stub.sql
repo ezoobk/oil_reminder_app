@@ -10,5 +10,10 @@ create table auth.users (
   email text unique,
   raw_user_meta_data jsonb
 );
+-- يقرأ المعرّف كما يرسله Supabase/PostgREST (request.jwt.claims) أو كما
+-- تضبطه الاختبارات يدوياً (request.jwt.claim.sub).
 create function auth.uid() returns uuid language sql stable as
-$$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+$$ select coalesce(
+     nullif(current_setting('request.jwt.claim.sub', true), ''),
+     nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub'
+   )::uuid $$;
