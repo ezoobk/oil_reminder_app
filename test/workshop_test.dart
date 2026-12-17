@@ -295,8 +295,8 @@ void main() {
         // Scroll and submit oil change.
         await tester.drag(find.byType(ListView).last, const Offset(0, -600));
         await tester.pumpAndSettle();
-        await tester.ensureVisible(find.text('اعتماد وحفظ تغييرة الزيت'));
-        await tester.tap(find.text('اعتماد وحفظ تغييرة الزيت'));
+        await tester.ensureVisible(find.text('اعتماد التغييرة وتطبيق المكافأة'));
+        await tester.tap(find.text('اعتماد التغييرة وتطبيق المكافأة'));
         await tester.pumpAndSettle();
 
         expect(find.text('مسح كود السيارة وتسجيل تغييرة'), findsOneWidget);

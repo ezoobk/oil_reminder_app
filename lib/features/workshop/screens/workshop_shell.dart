@@ -6,6 +6,7 @@ import '../models/workshop_models.dart';
 import '../services/workshop_remote.dart';
 import '../services/workshop_storage_service.dart';
 import 'loyalty_rules_screen.dart';
+import 'pending_link_screen.dart';
 import 'qr_scan_service_screen.dart';
 import 'workshop_customers_screen.dart';
 import 'workshop_dashboard_screen.dart';
@@ -161,14 +162,9 @@ class _WorkshopShellState extends State<WorkshopShell> {
     if (!mounted) return;
     setState(() => _records = updatedRecords);
     if (result.pendingApproval) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'حُفظت التغييرة في سجل الزبون. السيارة مربوطة بورشة أخرى، '
-            'فتُحتسب الزيارة في بطاقة الولاء حين يوافق الزبون على ورشتك.',
-          ),
-          behavior: SnackBarBehavior.floating,
-          duration: Duration(seconds: 6),
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (_) => PendingLinkScreen(record: result.record),
         ),
       );
       return;
