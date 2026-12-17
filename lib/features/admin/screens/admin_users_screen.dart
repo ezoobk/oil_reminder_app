@@ -72,8 +72,10 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
               children: [
                 Text('اسم المستخدم: ${user.account.username}'),
                 Text('الدور: ${user.account.role.arabicLabel}'),
-                Text('المدينة: ${user.account.profile.city.isEmpty ? '—' : user.account.profile.city}'),
-                Text('الهاتف: ${user.account.profile.phoneNumber.isEmpty ? '—' : user.account.profile.phoneNumber}'),
+                Text(
+                    'المدينة: ${user.account.profile.city.isEmpty ? '—' : user.account.profile.city}'),
+                Text(
+                    'الهاتف: ${user.account.profile.phoneNumber.isEmpty ? '—' : user.account.profile.phoneNumber}'),
                 Text(
                   'تاريخ الإنشاء: ${ReminderCalculator.formatArabicDate(user.account.createdAt)}',
                 ),
@@ -170,7 +172,8 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                             elevation: 0,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(16),
-                              side: BorderSide(color: colorScheme.outlineVariant),
+                              side:
+                                  BorderSide(color: colorScheme.outlineVariant),
                             ),
                             child: Padding(
                               padding: const EdgeInsets.all(16),

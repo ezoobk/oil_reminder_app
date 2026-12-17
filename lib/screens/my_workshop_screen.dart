@@ -165,7 +165,8 @@ class _MyWorkshopScreenState extends State<MyWorkshopScreen> {
                 child: TextButton(
                   onPressed: () => _showChangeWorkshopInfo(context),
                   style: TextButton.styleFrom(
-                    foregroundColor: Theme.of(context).colorScheme.onSurfaceVariant,
+                    foregroundColor:
+                        Theme.of(context).colorScheme.onSurfaceVariant,
                     minimumSize: const Size(0, 44),
                   ),
                   child: const Text('تغيير ورشتي'),
@@ -323,14 +324,16 @@ class _LoyaltyCard extends StatelessWidget {
                 visitCount == 0
                     ? 'تبدأ بطاقة الولاء مع أول تغييرة تسجّلها الورشة.'
                     : 'سجّلت ${arabicVisitCount(visitCount)} في هذه الورشة.',
-                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+                style:
+                    const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
               )
             else ...[
               _Stamps(slots: p.slots, filled: p.filled),
               const SizedBox(height: 14),
               Text.rich(
                 TextSpan(
-                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+                  style: const TextStyle(
+                      fontSize: 14, fontWeight: FontWeight.w500),
                   children: [
                     TextSpan(
                       text: 'بقيت ${arabicVisitCount(p.remaining)} على ',
@@ -566,7 +569,8 @@ class _ContactCard extends StatelessWidget {
                       label: const Text('اتصال'),
                     ),
                   ),
-                if (phone.isNotEmpty && maps.isNotEmpty) const SizedBox(width: 8),
+                if (phone.isNotEmpty && maps.isNotEmpty)
+                  const SizedBox(width: 8),
                 if (maps.isNotEmpty)
                   Expanded(
                     child: OutlinedButton.icon(
@@ -943,7 +947,8 @@ class _NoWorkshopState extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(18, 22, 18, 18),
         child: Column(
           children: [
-            Icon(Icons.storefront_outlined, size: 48, color: theme.colorScheme.primary),
+            Icon(Icons.storefront_outlined,
+                size: 48, color: theme.colorScheme.primary),
             const SizedBox(height: 12),
             Text(
               'سيارتك غير مربوطة بورشة بعد',

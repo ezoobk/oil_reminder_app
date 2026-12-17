@@ -107,15 +107,19 @@ class _ChangeWorkshopSheetState extends State<_ChangeWorkshopSheet> {
                       if (progress != null) ...[
                         const SizedBox(height: 10),
                         Semantics(
-                          label: '${progress.filled} من ${progress.slots} زيارات',
+                          label:
+                              '${progress.filled} من ${progress.slots} زيارات',
                           excludeSemantics: true,
                           child: Row(
                             children: [
-                              for (var i = 0; i < progress.slots.clamp(0, 8); i++)
+                              for (var i = 0;
+                                  i < progress.slots.clamp(0, 8);
+                                  i++)
                                 Container(
                                   width: 18,
                                   height: 18,
-                                  margin: const EdgeInsetsDirectional.only(end: 8),
+                                  margin:
+                                      const EdgeInsetsDirectional.only(end: 8),
                                   decoration: BoxDecoration(
                                     shape: BoxShape.circle,
                                     color: i < progress.filled
@@ -193,7 +197,8 @@ class _ChangeWorkshopSheetState extends State<_ChangeWorkshopSheet> {
               ),
               child: Text(
                 currentName == null ? 'رفض الطلب' : 'إبقاء ورشتي',
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                style:
+                    const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
               ),
             ),
             const SizedBox(height: 8),
@@ -209,7 +214,8 @@ class _ChangeWorkshopSheetState extends State<_ChangeWorkshopSheet> {
                 currentName == null
                     ? 'الموافقة وربط السيارة بها'
                     : 'متابعة التغيير وفقدان التقدم',
-                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+                style:
+                    const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
               ),
             ),
           ],

@@ -19,8 +19,7 @@ class PlatformNewsService {
   }
 
   List<PlatformNewsItem> _sortNews(List<PlatformNewsItem> items) {
-    final sorted = [...items]
-      ..sort((a, b) {
+    final sorted = [...items]..sort((a, b) {
         if (a.isPinned != b.isPinned) {
           return a.isPinned ? -1 : 1;
         }

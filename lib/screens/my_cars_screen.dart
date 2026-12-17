@@ -311,8 +311,10 @@ class _CarSummaryCard extends StatelessWidget {
   /// One tag per document, or a single «الوثائق سارية» when all are valid.
   static List<Widget> _documentTags(OilReminderConfig car) {
     final docs = <(String, DateTime)>[
-      if (car.insuranceExpiryDate != null) ('التأمين', car.insuranceExpiryDate!),
-      if (car.inspectionExpiryDate != null) ('الفحص', car.inspectionExpiryDate!),
+      if (car.insuranceExpiryDate != null)
+        ('التأمين', car.insuranceExpiryDate!),
+      if (car.inspectionExpiryDate != null)
+        ('الفحص', car.inspectionExpiryDate!),
       if (car.roadStampExpiryDate != null) ('الجول', car.roadStampExpiryDate!),
     ];
     if (docs.isEmpty) return const [];
@@ -399,9 +401,8 @@ class _FooterAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final color = onTap == null
-        ? theme.disabledColor
-        : theme.colorScheme.primary;
+    final color =
+        onTap == null ? theme.disabledColor : theme.colorScheme.primary;
     return Expanded(
       child: DecoratedBox(
         decoration: BoxDecoration(

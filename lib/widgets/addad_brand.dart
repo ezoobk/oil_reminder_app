@@ -61,8 +61,8 @@ class _LogoPainter extends CustomPainter {
     // 270° arc from bottom-left (135°) clockwise to bottom-right (45°).
     canvas.drawArc(rect, _rad(135), _rad(270), false, stroke..color = arcColor);
     if (showGoldZone) {
-      canvas.drawArc(rect, _rad(-45), _rad(90), false,
-          stroke..color = AddadColors.gold);
+      canvas.drawArc(
+          rect, _rad(-45), _rad(90), false, stroke..color = AddadColors.gold);
     }
     final drop = Path()
       ..moveTo(60, 40)
@@ -169,12 +169,21 @@ class StatusBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (bg, fg, label) = switch (urgency) {
-      ReminderUrgency.ok =>
-        (AddadColors.statusGoodBg, const Color(0xFF165E3A), 'سليم'),
-      ReminderUrgency.soon =>
-        (AddadColors.statusSoonBg, AddadColors.statusSoonText, 'اقترب الموعد'),
-      ReminderUrgency.overdue =>
-        (AddadColors.statusLateBg, const Color(0xFF9C1F18), 'متأخر'),
+      ReminderUrgency.ok => (
+          AddadColors.statusGoodBg,
+          const Color(0xFF165E3A),
+          'سليم'
+        ),
+      ReminderUrgency.soon => (
+          AddadColors.statusSoonBg,
+          AddadColors.statusSoonText,
+          'اقترب الموعد'
+        ),
+      ReminderUrgency.overdue => (
+          AddadColors.statusLateBg,
+          const Color(0xFF9C1F18),
+          'متأخر'
+        ),
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),

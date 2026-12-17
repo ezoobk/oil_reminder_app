@@ -130,7 +130,8 @@ class RemoteAuthService {
       return RemoteAuthResult(error: _mapAuthError(e));
     } catch (e) {
       debugPrint('RemoteAuthService.signUp failed: $e');
-      return const RemoteAuthResult(error: 'تعذّر الاتصال بالخادم، تحقق من الإنترنت');
+      return const RemoteAuthResult(
+          error: 'تعذّر الاتصال بالخادم، تحقق من الإنترنت');
     }
   }
 
@@ -140,7 +141,8 @@ class RemoteAuthService {
   }) async {
     final normalized = UserAccount.normalizeUsername(username);
     if (normalized.isEmpty || password.isEmpty) {
-      return const RemoteAuthResult(error: 'يرجى إدخال اسم المستخدم وكلمة المرور');
+      return const RemoteAuthResult(
+          error: 'يرجى إدخال اسم المستخدم وكلمة المرور');
     }
     try {
       await _client.auth.signInWithPassword(
@@ -150,14 +152,16 @@ class RemoteAuthService {
       final profile = await fetchCurrentProfile();
       if (profile == null) {
         await signOut();
-        return const RemoteAuthResult(error: 'الحساب غير مكتمل، تواصل مع الدعم');
+        return const RemoteAuthResult(
+            error: 'الحساب غير مكتمل، تواصل مع الدعم');
       }
       return RemoteAuthResult(profile: profile);
     } on AuthException catch (e) {
       return RemoteAuthResult(error: _mapAuthError(e));
     } catch (e) {
       debugPrint('RemoteAuthService.signIn failed: $e');
-      return const RemoteAuthResult(error: 'تعذّر الاتصال بالخادم، تحقق من الإنترنت');
+      return const RemoteAuthResult(
+          error: 'تعذّر الاتصال بالخادم، تحقق من الإنترنت');
     }
   }
 
@@ -165,11 +169,8 @@ class RemoteAuthService {
     final user = _client.auth.currentUser;
     if (user == null) return null;
 
-    final row = await _client
-        .from('profiles')
-        .select()
-        .eq('id', user.id)
-        .maybeSingle();
+    final row =
+        await _client.from('profiles').select().eq('id', user.id).maybeSingle();
     if (row == null) return null;
 
     final role = AccountRole.fromName(row['role'] as String?);

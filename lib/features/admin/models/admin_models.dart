@@ -139,14 +139,14 @@ class AdminAccount {
       id: (json['id'] as String?)?.trim().isNotEmpty == true
           ? (json['id'] as String).trim()
           : 'adm-${now.microsecondsSinceEpoch}',
-      username: UserAccount.normalizeUsername((json['username'] as String?) ?? ''),
+      username:
+          UserAccount.normalizeUsername((json['username'] as String?) ?? ''),
       displayName: ((json['displayName'] as String?) ?? '').trim(),
       passwordHash: ((json['passwordHash'] as String?) ?? '').trim(),
       salt: ((json['salt'] as String?) ?? '').trim(),
       role: AdminRole.fromName(json['role'] as String?),
       isActive: (json['isActive'] as bool?) ?? true,
-      createdAt:
-          DateTime.tryParse((json['createdAt'] as String?) ?? '') ?? now,
+      createdAt: DateTime.tryParse((json['createdAt'] as String?) ?? '') ?? now,
     );
   }
 
@@ -257,7 +257,8 @@ class SubscriptionPlan {
       name: ((json['name'] as String?) ?? '').trim(),
       description: ((json['description'] as String?) ?? '').trim(),
       priceLyd: (json['priceLyd'] as num?)?.toDouble() ?? 0,
-      durationDays: ((json['durationDays'] as num?)?.toInt() ?? 30).clamp(1, 3650),
+      durationDays:
+          ((json['durationDays'] as num?)?.toInt() ?? 30).clamp(1, 3650),
       maxStaff: ((json['maxStaff'] as num?)?.toInt() ?? 3).clamp(1, 500),
       featuredInDirectory: (json['featuredInDirectory'] as bool?) ?? false,
       loyaltyEnabled: (json['loyaltyEnabled'] as bool?) ?? true,
@@ -279,7 +280,8 @@ class SubscriptionPlan {
         SubscriptionPlan(
           id: 'plan-pro-monthly',
           name: 'الباقة الاحترافية (شهري)',
-          description: 'ظهور مميز في الدليل، قواعد ولاء غير محدودة، حتى 5 موظفين',
+          description:
+              'ظهور مميز في الدليل، قواعد ولاء غير محدودة، حتى 5 موظفين',
           priceLyd: 95,
           durationDays: 30,
           maxStaff: 5,
@@ -525,10 +527,11 @@ class PlatformSettings {
     return PlatformSettings(
       supportedCities:
           cities.isNotEmpty ? cities : const PlatformSettings().supportedCities,
-      announcementBanner: ((json['announcementBanner'] as String?) ?? '').trim(),
+      announcementBanner:
+          ((json['announcementBanner'] as String?) ?? '').trim(),
       maintenanceMode: (json['maintenanceMode'] as bool?) ?? false,
-      defaultIntervalKm:
-          ((json['defaultIntervalKm'] as num?)?.toInt() ?? 5000).clamp(1000, 50000),
+      defaultIntervalKm: ((json['defaultIntervalKm'] as num?)?.toInt() ?? 5000)
+          .clamp(1000, 50000),
       defaultIntervalMonths:
           ((json['defaultIntervalMonths'] as num?)?.toInt() ?? 6).clamp(1, 36),
     );
@@ -584,6 +587,7 @@ class AdminOverviewStats {
     required this.totalNewsCount,
     required this.cityWorkshopDistribution,
     required this.recentAuditLogs,
+    this.pilotMetrics,
   });
 
   final int totalCustomers;
@@ -601,4 +605,7 @@ class AdminOverviewStats {
   final int totalNewsCount;
   final Map<String, int> cityWorkshopDistribution;
   final List<AdminAuditLog> recentAuditLogs;
+
+  /// From the server's pilot_metrics(): the decision-gate numbers.
+  final Map<String, dynamic>? pilotMetrics;
 }

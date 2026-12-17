@@ -371,7 +371,8 @@ class _ShopDetailsScreenState extends State<ShopDetailsScreen> {
                       FilledButton.icon(
                         onPressed: _openLocation,
                         icon: const Icon(Icons.map_outlined),
-                        label: const Text('الوصول إلى الموقع الجغرافي (الخرائط)'),
+                        label:
+                            const Text('الوصول إلى الموقع الجغرافي (الخرائط)'),
                       ),
                       const SizedBox(height: 8),
                       Row(
@@ -388,8 +389,7 @@ class _ShopDetailsScreenState extends State<ShopDetailsScreen> {
                             Expanded(
                               child: OutlinedButton.icon(
                                 onPressed: _callPhone,
-                                icon:
-                                    const Icon(Icons.call_outlined, size: 18),
+                                icon: const Icon(Icons.call_outlined, size: 18),
                                 label: const Text('اتصال بالمحل'),
                               ),
                             ),
@@ -458,7 +458,8 @@ class _ShopDetailsScreenState extends State<ShopDetailsScreen> {
                         runSpacing: 8,
                         children: _shop.activeRules.map((rule) {
                           return Chip(
-                            avatar: const Icon(Icons.loyalty_outlined, size: 16),
+                            avatar:
+                                const Icon(Icons.loyalty_outlined, size: 16),
                             label: Text(
                               '${rule.title}: ${rule.rewardSummary}',
                             ),

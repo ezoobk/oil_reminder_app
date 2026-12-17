@@ -89,7 +89,8 @@ class _AdminAuthScreenState extends State<AdminAuthScreen> {
                             radius: 26,
                             backgroundColor: colorScheme.primaryContainer,
                             foregroundColor: colorScheme.onPrimaryContainer,
-                            child: const Icon(Icons.admin_panel_settings, size: 28),
+                            child: const Icon(Icons.admin_panel_settings,
+                                size: 28),
                           ),
                           const SizedBox(width: 14),
                           Expanded(
@@ -127,7 +128,8 @@ class _AdminAuthScreenState extends State<AdminAuthScreen> {
                           ),
                           child: Text(
                             _error!,
-                            style: TextStyle(color: colorScheme.onErrorContainer),
+                            style:
+                                TextStyle(color: colorScheme.onErrorContainer),
                           ),
                         ),
                         const SizedBox(height: 16),
@@ -139,10 +141,9 @@ class _AdminAuthScreenState extends State<AdminAuthScreen> {
                           prefixIcon: Icon(Icons.person_outline),
                           border: OutlineInputBorder(),
                         ),
-                        validator: (v) =>
-                            (v == null || v.trim().isEmpty)
-                                ? 'أدخل اسم المستخدم'
-                                : null,
+                        validator: (v) => (v == null || v.trim().isEmpty)
+                            ? 'أدخل اسم المستخدم'
+                            : null,
                       ),
                       const SizedBox(height: 14),
                       TextFormField(
@@ -164,10 +165,9 @@ class _AdminAuthScreenState extends State<AdminAuthScreen> {
                             ),
                           ),
                         ),
-                        validator: (v) =>
-                            (v == null || v.isEmpty)
-                                ? 'أدخل كلمة المرور'
-                                : null,
+                        validator: (v) => (v == null || v.isEmpty)
+                            ? 'أدخل كلمة المرور'
+                            : null,
                       ),
                       const SizedBox(height: 18),
                       FilledButton.icon(
@@ -176,7 +176,8 @@ class _AdminAuthScreenState extends State<AdminAuthScreen> {
                             ? const SizedBox(
                                 width: 18,
                                 height: 18,
-                                child: CircularProgressIndicator(strokeWidth: 2),
+                                child:
+                                    CircularProgressIndicator(strokeWidth: 2),
                               )
                             : const Icon(Icons.login),
                         label: const Text('دخول إلى لوحة التحكم'),
@@ -206,7 +207,8 @@ class _AdminAuthScreenState extends State<AdminAuthScreen> {
                                 : () => _submit('super_admin', 'admin123'),
                           ),
                           ActionChip(
-                            avatar: const Icon(Icons.fact_check_outlined, size: 18),
+                            avatar:
+                                const Icon(Icons.fact_check_outlined, size: 18),
                             label: const Text('مشرف عمليات'),
                             onPressed: _submitting
                                 ? null

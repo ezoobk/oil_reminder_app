@@ -8,7 +8,8 @@ class AddadColors {
 
   static const Color petrol = Color(0xFF0E3B43); // الأساسي
   static const Color petrolDeep = Color(0xFF0B3239);
-  static const Color gold = Color(0xFFE0A526); // التمييز: الإجراء الأساسي والولاء
+  static const Color gold =
+      Color(0xFFE0A526); // التمييز: الإجراء الأساسي والولاء
   static const Color goldText = Color(0xFF8A5D0A); // الذهبي حين يكون نصاً
   static const Color surface = Color(0xFFF3F6F5);
   static const Color border = Color(0xFFD3DDDB);
@@ -63,7 +64,8 @@ class AddadTheme {
   }
 
   static ThemeData _base(ColorScheme scheme) {
-    final rounded14 = RoundedRectangleBorder(borderRadius: BorderRadius.circular(14));
+    final rounded14 =
+        RoundedRectangleBorder(borderRadius: BorderRadius.circular(14));
     return ThemeData(
       useMaterial3: true,
       colorScheme: scheme,

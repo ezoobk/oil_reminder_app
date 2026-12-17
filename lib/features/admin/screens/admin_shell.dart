@@ -82,8 +82,7 @@ class _AdminShellState extends State<AdminShell> {
       label: 'آخر الأخبار',
       icon: Icons.campaign_outlined,
       requiredPermission: AdminPermission.viewNews,
-      builder: (repo, actor) =>
-          AdminNewsScreen(repository: repo, actor: actor),
+      builder: (repo, actor) => AdminNewsScreen(repository: repo, actor: actor),
     ),
     _AdminNavItem(
       id: 'operations',

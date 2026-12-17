@@ -97,8 +97,7 @@ class PlatformNewsItem {
       isPinned: (json['isPinned'] as bool?) ?? false,
       publishedAt:
           DateTime.tryParse((json['publishedAt'] as String?) ?? '') ?? now,
-      updatedAt:
-          DateTime.tryParse((json['updatedAt'] as String?) ?? '') ?? now,
+      updatedAt: DateTime.tryParse((json['updatedAt'] as String?) ?? '') ?? now,
       createdByAdminId: ((json['createdByAdminId'] as String?) ?? '').trim(),
     );
   }
@@ -109,7 +108,8 @@ class PlatformNewsItem {
       PlatformNewsItem(
         id: 'news-welcome-1',
         title: 'إطلاق برنامج الولاء مع الورش المعتمدة',
-        summary: 'امسح رمز QR لسيارتك في الورش المعتمدة واحصل على نقاط ومكافآت تلقائياً.',
+        summary:
+            'امسح رمز QR لسيارتك في الورش المعتمدة واحصل على نقاط ومكافآت تلقائياً.',
         body:
             'أصبح بإمكانك الآن عرض رمز QR الخاص بسيارتك عند زيارة أي ورشة معتمدة داخل التطبيق، ليتم تسجيل تغيير الزيت في سجلك مباشرة واحتساب زياراتك ضمن برنامج الولاء والخصومات.',
         category: NewsCategory.platformUpdate,
@@ -135,7 +135,8 @@ class PlatformNewsItem {
       PlatformNewsItem(
         id: 'news-offer-3',
         title: 'عروض خاصة في طرابلس وبنغازي ومصراتة',
-        summary: 'استفد من خصومات الزيارة الخامسة وفحص السوائل المجاني لدى المراكز المعتمدة.',
+        summary:
+            'استفد من خصومات الزيارة الخامسة وفحص السوائل المجاني لدى المراكز المعتمدة.',
         body:
             'تفقّد تبويب المحلات المعتمدة لاكتشاف أقرب ورشة إليك في مدينتك ومعرفة برامج الولاء والخصومات المتاحة قبل الزيارة.',
         category: NewsCategory.workshopOffer,

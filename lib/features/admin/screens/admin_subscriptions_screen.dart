@@ -74,6 +74,8 @@ class _AdminSubscriptionsScreenState extends State<AdminSubscriptionsScreen> {
     final notesCtrl = TextEditingController(
       text: workshop.subscription?.notes ?? '',
     );
+    var method = 'cash';
+    var paidOn = DateTime.now();
 
     final ok = await showDialog<bool>(
       context: context,
@@ -139,6 +141,58 @@ class _AdminSubscriptionsScreenState extends State<AdminSubscriptionsScreen> {
                   ],
                 ),
                 const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: DropdownButtonFormField<String>(
+                        initialValue: method,
+                        decoration: const InputDecoration(
+                          labelText: 'طريقة الدفع',
+                          border: OutlineInputBorder(),
+                        ),
+                        items: const [
+                          DropdownMenuItem(value: 'cash', child: Text('نقداً')),
+                          DropdownMenuItem(
+                            value: 'transfer',
+                            child: Text('تحويل مصرفي'),
+                          ),
+                          DropdownMenuItem(
+                            value: 'wallet',
+                            child: Text('محفظة إلكترونية'),
+                          ),
+                          DropdownMenuItem(value: 'other', child: Text('أخرى')),
+                        ],
+                        onChanged: (v) => method = v ?? 'cash',
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: InkWell(
+                        onTap: () async {
+                          final picked = await showDatePicker(
+                            context: ctx,
+                            initialDate: paidOn,
+                            firstDate: DateTime(2025),
+                            lastDate: DateTime.now(),
+                          );
+                          if (picked != null) {
+                            setDialogState(() => paidOn = picked);
+                          }
+                        },
+                        child: InputDecorator(
+                          decoration: const InputDecoration(
+                            labelText: 'تاريخ الدفع',
+                            border: OutlineInputBorder(),
+                          ),
+                          child: Text(
+                            '${paidOn.day}/${paidOn.month}/${paidOn.year}',
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
                 TextField(
                   controller: notesCtrl,
                   decoration: const InputDecoration(
@@ -171,6 +225,8 @@ class _AdminSubscriptionsScreenState extends State<AdminSubscriptionsScreen> {
       customDays: int.tryParse(daysCtrl.text),
       customPriceLyd: double.tryParse(priceCtrl.text),
       notes: notesCtrl.text,
+      paymentMethod: method,
+      paidOn: paidOn,
     );
     await _load();
     _showSnackBar('تم تحديث اشتراك ${workshop.profile.shopName}');

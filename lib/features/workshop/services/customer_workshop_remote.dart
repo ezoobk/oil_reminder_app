@@ -79,7 +79,7 @@ class SupabaseCustomerWorkshopRemote implements CustomerWorkshopRemote {
           'longitude, created_at, loyalty_rules(*))',
         )
         .inFilter('status', ['active', 'pending'])
-        .order('created_at')
+        .order('created_at', ascending: true)
         .timeout(_timeout);
     final visits = await _client
         .from('loyalty_visits')

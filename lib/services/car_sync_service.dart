@@ -68,7 +68,7 @@ class SupabaseCarRemote implements CarRemote {
       .select('*, maintenance_logs(*)')
       .eq('owner_id', ownerId)
       .isFilter('deleted_at', null)
-      .order('created_at')
+      .order('created_at', ascending: true)
       .timeout(_timeout);
 }
 

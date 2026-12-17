@@ -19,7 +19,7 @@ Authentication ← Sign In / Providers ← Email ← أوقف **Confirm email** 
 1. SQL Editor ← New query.
 2. الصق محتوى `supabase/migrations/0001_init.sql` كاملاً ← Run.
 3. يجب أن ترى `Success`. تشغيله مرة ثانية آمن.
-4. كرّر الأمر نفسه مع بقية ملفات `supabase/migrations` **بالترتيب**: `0002_grants.sql` ثم `0003_car_sync.sql` ثم `0004_vehicle_columns.sql` ثم `0005_workshop_links.sql`. إذا أعدت تشغيل ملف قديم، أعد تشغيل ما بعده أيضاً.
+4. كرّر الأمر نفسه مع بقية ملفات `supabase/migrations` **بالترتيب**: `0002_grants.sql` ثم `0003_car_sync.sql` ثم `0004_vehicle_columns.sql` ثم `0005_workshop_links.sql` ثم `0006_admin.sql`. إذا أعدت تشغيل ملف قديم، أعد تشغيل ما بعده أيضاً.
 
 ## 4. ربط التطبيق
 
@@ -45,13 +45,19 @@ update public.profiles set role = 'admin' where username = 'اسم_المستخ�
 
 لا يمكن إنشاء حساب مسؤول من التطبيق نفسه.
 
-## 6. تفعيل ورشة سجّلت
+## 6. لوحة الإدارة
 
-الورشة تُسجَّل بحالة `pending`. إلى أن تجهز لوحة الإدارة:
-
-```sql
-update public.workshops set status = 'active' where shop_name = 'اسم الورشة';
 ```
+flutter run -d chrome -t lib/main_admin.dart --dart-define-from-file=supabase.env.json
+```
+
+ادخل بحساب المسؤول من الخطوة 5. من اللوحة:
+
+- **الورش والمراكز:** الورشة الجديدة «غير معتمدة» (بانتظار التفعيل). «اعتماد» يفعّلها، وإلغاؤه يوقفها.
+- **الاشتراكات والباقات:** أنشئ الباقات وعدّلها. «تفعيل / تجديد» يسجّل دفعة (المبلغ، الطريقة، التاريخ) فيُفعَّل الاشتراك أو يُمدَّد من نهاية الحالي، وتُفعَّل الورشة.
+- **النظرة العامة:** مؤشرات التجربة وبوابات القرار.
+
+الأخبار وأدوار الفريق والإعدادات مؤجلة في النسخة الأولى، وتظهر فارغة.
 
 ## ما الموجود على الخادم الآن
 

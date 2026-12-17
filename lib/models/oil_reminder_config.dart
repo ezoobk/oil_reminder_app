@@ -518,8 +518,7 @@ class OilReminderConfig {
       reminderHour: ((json['reminderHour'] as num?)?.toInt() ?? 9).clamp(0, 23),
       reminderMinute:
           ((json['reminderMinute'] as num?)?.toInt() ?? 0).clamp(0, 59),
-      weeklyOdometerCheckIn:
-          (json['weeklyOdometerCheckIn'] as bool?) ?? true,
+      weeklyOdometerCheckIn: (json['weeklyOdometerCheckIn'] as bool?) ?? true,
       oilBrand: (json['oilBrand'] as String?) ?? '',
       oilType: (json['oilType'] as String?) ?? '5W-30',
       history: rawHistory

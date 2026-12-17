@@ -191,7 +191,7 @@ class SupabaseWorkshopRemote implements WorkshopRemote {
           .from('loyalty_rules')
           .select()
           .eq('workshop_id', workshopId)
-          .order('created_at')
+          .order('created_at', ascending: true)
           .timeout(_timeout);
       return parseFetch(workshopId, logs, rules);
     } on PostgrestException catch (e) {

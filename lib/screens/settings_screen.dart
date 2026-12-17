@@ -171,7 +171,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final divider = Divider(height: 1, color: theme.colorScheme.outlineVariant);
 
     Widget section({required Widget child, EdgeInsets? padding}) => Container(
-          padding: padding ?? const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+          padding: padding ??
+              const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
           decoration: BoxDecoration(
             color: card,
             borderRadius: BorderRadius.circular(20),
@@ -204,7 +205,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           fontWeight: FontWeight.w500,
                         ),
                       ),
-                      Text(subtitle, style: TextStyle(fontSize: 12, color: muted)),
+                      Text(subtitle,
+                          style: TextStyle(fontSize: 12, color: muted)),
                     ],
                   ),
                 ),
@@ -337,7 +339,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       onPressed: _pickDefaultTime,
                       style: OutlinedButton.styleFrom(
                         foregroundColor: theme.colorScheme.onSurface,
-                        side: BorderSide(color: theme.colorScheme.outlineVariant),
+                        side:
+                            BorderSide(color: theme.colorScheme.outlineVariant),
                         minimumSize: const Size(0, 40),
                         padding: const EdgeInsets.symmetric(horizontal: 14),
                         shape: RoundedRectangleBorder(

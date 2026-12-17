@@ -109,6 +109,8 @@ abstract class AdminRepository {
     double? customPriceLyd,
     int? customDays,
     String notes = '',
+    String paymentMethod = 'cash',
+    DateTime? paidOn,
   });
   Future<void> setSubscriptionSuspended({
     required String workshopId,

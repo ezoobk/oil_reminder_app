@@ -304,7 +304,8 @@ class NotificationService {
       final expiry = doc.date;
       if (expiry == null) continue;
 
-      final earlyDays = config.earlyWarningDays > 0 ? config.earlyWarningDays : 7;
+      final earlyDays =
+          config.earlyWarningDays > 0 ? config.earlyWarningDays : 7;
       final earlyDate = DateTime(
         expiry.year,
         expiry.month,

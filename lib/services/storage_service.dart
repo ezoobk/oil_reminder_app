@@ -147,7 +147,8 @@ class StorageService {
     final accounts = await loadAccounts();
     for (final account in accounts) {
       if (account.username == normalized) {
-        if (PasswordHasher.verify(password, account.salt, account.passwordHash)) {
+        if (PasswordHasher.verify(
+            password, account.salt, account.passwordHash)) {
           if (expectedRole != null && account.role != expectedRole) {
             return AuthResult(
               error: expectedRole == AccountRole.workshop
@@ -446,8 +447,7 @@ class StorageService {
 
     if (FeatureFlags.enableDemoShortcuts &&
         resolvedAccountId == UserAccount.demoId) {
-      final resolvedCars =
-          cars ?? await loadCars(accountId: resolvedAccountId);
+      final resolvedCars = cars ?? await loadCars(accountId: resolvedAccountId);
       final initial = CustomReminder.defaultSamples(cars: resolvedCars);
       await saveCustomReminders(initial, accountId: resolvedAccountId);
       return initial;

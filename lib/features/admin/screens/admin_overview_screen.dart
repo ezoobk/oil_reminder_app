@@ -56,7 +56,8 @@ class _AdminOverviewScreenState extends State<AdminOverviewScreen> {
       _KpiData(
         title: 'الورش والمراكز',
         value: '${s.totalWorkshops}',
-        subtitle: 'معتمدة: ${s.certifiedWorkshops} | طاقم: ${s.totalWorkshopStaff}',
+        subtitle:
+            'معتمدة: ${s.certifiedWorkshops} | طاقم: ${s.totalWorkshopStaff}',
         icon: Icons.store_mall_directory_outlined,
         color: Colors.teal,
       ),
@@ -137,6 +138,10 @@ class _AdminOverviewScreenState extends State<AdminOverviewScreen> {
                 );
               },
             ),
+            if (s.pilotMetrics != null) ...[
+              const SizedBox(height: 20),
+              _PilotGatesCard(metrics: s.pilotMetrics!),
+            ],
             const SizedBox(height: 20),
             LayoutBuilder(
               builder: (context, constraints) {
@@ -367,6 +372,103 @@ class _RecentAuditCard extends StatelessWidget {
                   ),
                 );
               }),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The launch plan's decision gates, measured on the server.
+class _PilotGatesCard extends StatelessWidget {
+  const _PilotGatesCard({required this.metrics});
+
+  final Map<String, dynamic> metrics;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    int n(String k) => (metrics[k] as num?)?.toInt() ?? 0;
+    final customers = n('customers');
+    final updated = n('customers_updated_odometer_30d');
+    final perWorkshop = [
+      for (final e in (metrics['customers_per_workshop'] as List? ?? const []))
+        (e as Map).cast<String, dynamic>(),
+    ];
+    Widget gate(String label, String value, String target, bool met) =>
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: Icon(
+            met ? Icons.check_circle : Icons.radio_button_unchecked,
+            color: met ? Colors.green.shade700 : theme.colorScheme.outline,
+          ),
+          title: Text(label),
+          subtitle: Text('الهدف: $target'),
+          trailing: Text(
+            value,
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        );
+    return Card(
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(color: theme.colorScheme.outlineVariant),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'مؤشرات التجربة (بوابات القرار)',
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 8),
+            gate(
+              'ورش بانتظار التفعيل',
+              '${n('workshops_pending')}',
+              'تُراجع خلال يوم',
+              n('workshops_pending') == 0,
+            ),
+            gate(
+              'ورش دفعت اشتراكاً',
+              '${n('paying_workshops')}',
+              'ورشتان على الأقل (الأسبوع 12)',
+              n('paying_workshops') >= 2,
+            ),
+            gate(
+              'زبائن حدّثوا العداد في آخر 30 يوماً',
+              customers == 0 ? '—' : '$updated من $customers',
+              'نصف الزبائن على الأقل',
+              customers > 0 && updated * 2 >= customers,
+            ),
+            gate(
+              'ورش لديها 20 زبوناً أو أكثر',
+              '${perWorkshop.where((w) => ((w['customers'] as num?) ?? 0) >= 20).length}',
+              '3 ورش (الأسبوع 8)',
+              perWorkshop
+                      .where((w) => ((w['customers'] as num?) ?? 0) >= 20)
+                      .length >=
+                  3,
+            ),
+            if (perWorkshop.isNotEmpty) ...[
+              const Divider(),
+              for (final w in perWorkshop)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Row(
+                    children: [
+                      Expanded(child: Text('${w['workshop']}')),
+                      Text('${w['customers']} زبون'),
+                    ],
+                  ),
+                ),
+            ],
           ],
         ),
       ),

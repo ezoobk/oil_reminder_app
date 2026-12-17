@@ -301,7 +301,8 @@ class CarOutbox {
     OilHistoryEntry? local,
   ) {
     final performedOn = _parse(row['performed_on']) ?? DateTime.now();
-    final sameDay = local != null && _date(local.changedAt) == _date(performedOn);
+    final sameDay =
+        local != null && _date(local.changedAt) == _date(performedOn);
     return OilHistoryEntry(
       id: row['id'] as String,
       changedAt: sameDay ? local.changedAt : performedOn,

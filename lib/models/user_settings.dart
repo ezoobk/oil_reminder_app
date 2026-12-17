@@ -132,9 +132,7 @@ class PasswordHasher {
         }
       }
     }
-    return lanes
-        .map((v) => v.toRadixString(16).padLeft(8, '0'))
-        .join();
+    return lanes.map((v) => v.toRadixString(16).padLeft(8, '0')).join();
   }
 
   static bool verify(String password, String salt, String expectedHash) {
@@ -220,10 +218,11 @@ class UserAccount {
   static String normalizeUsername(String raw) => raw.trim().toLowerCase();
 
   factory UserAccount.demo({UserProfile? legacyProfile, DateTime? now}) {
-    final profile = (legacyProfile ?? const UserProfile(
-      displayName: 'حساب تجريبي',
-      city: 'الرياض',
-    ));
+    final profile = (legacyProfile ??
+        const UserProfile(
+          displayName: 'حساب تجريبي',
+          city: 'الرياض',
+        ));
     return UserAccount(
       id: demoId,
       username: demoUsername,
@@ -315,10 +314,9 @@ class UserAccount {
       salt: (json['salt'] as String?) ?? '',
       profile: profile,
       role: role,
-      workshopId:
-          (rawWorkshopId != null && rawWorkshopId.isNotEmpty)
-              ? rawWorkshopId
-              : null,
+      workshopId: (rawWorkshopId != null && rawWorkshopId.isNotEmpty)
+          ? rawWorkshopId
+          : null,
       staffRole: role == AccountRole.workshop
           ? WorkshopStaffRole.fromName(rawStaffRole)
           : null,
@@ -524,8 +522,8 @@ class CustomReminder {
       targetKm: (json['targetKm'] as num?)?.toInt(),
       earlyWarningKm:
           ((json['earlyWarningKm'] as num?)?.toInt() ?? 500).clamp(0, 10000),
-      targetDate: DateTime.tryParse((json['targetDate'] as String?) ?? '')
-          ?.toLocal(),
+      targetDate:
+          DateTime.tryParse((json['targetDate'] as String?) ?? '')?.toLocal(),
       earlyWarningDays:
           ((json['earlyWarningDays'] as num?)?.toInt() ?? 7).clamp(0, 90),
       reminderHour: ((json['reminderHour'] as num?)?.toInt() ?? 9).clamp(0, 23),
