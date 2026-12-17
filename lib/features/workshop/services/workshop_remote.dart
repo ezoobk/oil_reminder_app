@@ -44,12 +44,23 @@ class RemoteServiceResult {
 
 /// A workshop's view of its data on the server: records it made, its
 /// customers' contacts and its loyalty rules.
+/// The loyalty card's own rules, kept on the workshop row (0009).
+typedef LoyaltyCardSettings = ({
+  LoyaltyTrackingScope scope,
+  bool anyService,
+  int? expiryMonths,
+});
+
 class WorkshopRemoteData {
   const WorkshopRemoteData({
     required this.records,
     required this.contacts,
     required this.rules,
+    this.settings,
   });
+
+  /// Null when the server has no card settings yet (0009 not run).
+  final LoyaltyCardSettings? settings;
 
   final List<WorkshopServiceRecord> records;
 
@@ -76,9 +87,13 @@ abstract class WorkshopRemote {
     required int nextIntervalMonths,
     String notes,
     double? costLyd,
+    WorkshopServiceKind kind,
   });
 
   Future<WorkshopRemoteData> fetch(String workshopId);
+
+  /// Saves the card's rules on the workshop row; owner only.
+  Future<void> saveCardSettings(LoyaltyCardSettings settings);
 
   /// Makes the server's rules equal to [rules]; returns them with server ids.
   Future<List<LoyaltyRule>> saveRules(
@@ -113,6 +128,7 @@ class SupabaseWorkshopRemote implements WorkshopRemote {
       'vehicle_not_found',
       'invalid_odometer',
       'log_id_taken',
+      'invalid_kind',
     ];
     final code = known.firstWhere(
       (k) => e.message.contains(k),
@@ -135,6 +151,7 @@ class SupabaseWorkshopRemote implements WorkshopRemote {
     required int nextIntervalMonths,
     String notes = '',
     double? costLyd,
+    WorkshopServiceKind kind = WorkshopServiceKind.oilChange,
   }) async {
     try {
       final res = await _client.rpc('record_oil_change', params: {
@@ -150,6 +167,8 @@ class SupabaseWorkshopRemote implements WorkshopRemote {
         'p_cost_lyd': costLyd,
         'p_next_interval_km': nextIntervalKm,
         'p_next_interval_months': nextIntervalMonths,
+        // Only sent for other services, so servers without 0009 still work.
+        if (!kind.isOilChange) 'p_kind': kind.serverName,
       }).timeout(_timeout);
       return parseRecordResult(res);
     } on PostgrestException catch (e) {
@@ -176,7 +195,7 @@ class SupabaseWorkshopRemote implements WorkshopRemote {
       final logs = await _client
           .from('maintenance_logs')
           .select(
-            'id, vehicle_id, performed_on, odometer_km, oil_brand, oil_viscosity, '
+            'id, vehicle_id, kind, performed_on, odometer_km, oil_brand, oil_viscosity, '
             'oil_filter, air_filter, notes, cost_lyd, created_at, '
             'vehicles(nickname, make, model, manufacture_year, plate_number, vin, '
             'interval_km, interval_months, profiles(username, display_name, phone)), '
@@ -193,7 +212,55 @@ class SupabaseWorkshopRemote implements WorkshopRemote {
           .eq('workshop_id', workshopId)
           .order('created_at', ascending: true)
           .timeout(_timeout);
-      return parseFetch(workshopId, logs, rules);
+      return parseFetch(
+        workshopId,
+        logs,
+        rules,
+        settingsRow: await _settingsRow(workshopId),
+      );
+    } on PostgrestException catch (e) {
+      throw _rejected(e);
+    }
+  }
+
+  Future<Map<String, dynamic>?> _settingsRow(String workshopId) async {
+    try {
+      return await _client
+          .from('workshops')
+          .select('loyalty_scope, loyalty_counts, loyalty_expiry_months')
+          .eq('id', workshopId)
+          .maybeSingle()
+          .timeout(_timeout);
+    } on PostgrestException catch (e) {
+      // Columns missing: migration 0009 not run yet.
+      debugPrint(
+          'WorkshopRemote: no card settings on the server: ${e.message}');
+      return null;
+    }
+  }
+
+  @visibleForTesting
+  static LoyaltyCardSettings? settingsFromRow(Map<String, dynamic>? row) {
+    if (row == null || !row.containsKey('loyalty_scope')) return null;
+    return (
+      scope: row['loyalty_scope'] == 'per_customer'
+          ? LoyaltyTrackingScope.perCustomer
+          : LoyaltyTrackingScope.perCar,
+      anyService: row['loyalty_counts'] == 'any_service',
+      expiryMonths: (row['loyalty_expiry_months'] as num?)?.toInt(),
+    );
+  }
+
+  @override
+  Future<void> saveCardSettings(LoyaltyCardSettings settings) async {
+    try {
+      await _client.rpc('set_loyalty_settings', params: {
+        'p_scope': settings.scope == LoyaltyTrackingScope.perCustomer
+            ? 'per_customer'
+            : 'per_car',
+        'p_counts': settings.anyService ? 'any_service' : 'oil_change',
+        'p_expiry_months': settings.expiryMonths,
+      }).timeout(_timeout);
     } on PostgrestException catch (e) {
       throw _rejected(e);
     }
@@ -204,8 +271,9 @@ class SupabaseWorkshopRemote implements WorkshopRemote {
   static WorkshopRemoteData parseFetch(
     String workshopId,
     List<Map<String, dynamic>> logs,
-    List<Map<String, dynamic>> ruleRows,
-  ) {
+    List<Map<String, dynamic>> ruleRows, {
+    Map<String, dynamic>? settingsRow,
+  }) {
     final contacts = <String, ({String name, String phone})>{};
     final records = <WorkshopServiceRecord>[];
     for (final log in logs) {
@@ -260,12 +328,14 @@ class SupabaseWorkshopRemote implements WorkshopRemote {
         visitNumber:
             counted ? (visit?['visit_number'] as num?)?.toInt() ?? 0 : 0,
         appliedRewardLabel: rewards.join(' + '),
+        serviceKind: WorkshopServiceKind.fromServer(log['kind'] as String?),
       ));
     }
     return WorkshopRemoteData(
       records: records,
       contacts: contacts,
       rules: [for (final r in ruleRows) ruleFromRow(r)],
+      settings: settingsFromRow(settingsRow),
     );
   }
 

@@ -71,6 +71,8 @@ class _WorkshopCustomersScreenState extends State<WorkshopCustomersScreen> {
       records: widget.records,
       rules: widget.rules,
       scope: widget.workshop.loyaltyTrackingScope,
+      anyService: widget.workshop.loyaltyAnyService,
+      expiryMonths: widget.workshop.loyaltyExpiryMonths,
     );
     final due = DueEstimator.dueThisWeek(
       summaries: summaries,

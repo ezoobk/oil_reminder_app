@@ -70,6 +70,11 @@ class _QrScanServiceScreenState extends State<QrScanServiceScreen> {
   final String _logId = const Uuid().v4();
 
   DateTime _servicedAt = DateTime.now();
+  WorkshopServiceKind _kind = WorkshopServiceKind.oilChange;
+  bool get _isOil => _kind.isOilChange;
+
+  /// This visit goes on the loyalty card (the workshop's card rules).
+  bool get _countsOnCard => widget.workshop.loyaltyAnyService || _isOil;
   String _oilBrand = '';
   String _oilType = '5W-30';
   bool _oilFilterChanged = true;
@@ -116,6 +121,8 @@ class _QrScanServiceScreenState extends State<QrScanServiceScreen> {
     final completedVisits = LoyaltyEngine.countCompletedVisits(
       records: widget.existingRecords,
       scope: widget.workshop.loyaltyTrackingScope,
+      anyService: widget.workshop.loyaltyAnyService,
+      expiryMonths: widget.workshop.loyaltyExpiryMonths,
       carCode: parsed.code,
       carId: parsed.carId.isNotEmpty ? parsed.carId : (match?.car.id ?? ''),
       customerUsername: parsed.username.isNotEmpty
@@ -219,7 +226,8 @@ class _QrScanServiceScreenState extends State<QrScanServiceScreen> {
         nextIntervalMonths: _nextIntervalMonths,
         notes: _notesCtrl.text,
         price: price,
-        appliedReward: rewardToApply,
+        appliedReward: _countsOnCard ? rewardToApply : null,
+        kind: _kind,
       );
 
       if (!mounted) return;
@@ -229,7 +237,7 @@ class _QrScanServiceScreenState extends State<QrScanServiceScreen> {
       setState(() => _saving = false);
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('تعذر حفظ بيانات تغييرة الزيت'),
+          content: Text('تعذر حفظ بيانات الخدمة'),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -270,6 +278,7 @@ class _QrScanServiceScreenState extends State<QrScanServiceScreen> {
         nextIntervalMonths: _nextIntervalMonths,
         notes: _notesCtrl.text.trim(),
         costLyd: price,
+        kind: _kind,
       );
       if (!mounted) return;
       Navigator.of(context).pop(RecordServiceResult(
@@ -283,15 +292,16 @@ class _QrScanServiceScreenState extends State<QrScanServiceScreen> {
           plateNumber: qr.plate,
           servicedAt: _servicedAt,
           odometerKm: odometer,
-          oilBrand: _oilBrand,
-          oilType: _oilType,
-          oilFilterChanged: _oilFilterChanged,
+          oilBrand: _isOil ? _oilBrand : '',
+          oilType: _isOil ? _oilType : '',
+          oilFilterChanged: _isOil && _oilFilterChanged,
           airFilterChanged: _airFilterChanged,
           nextIntervalKm: _nextIntervalKm,
           nextIntervalMonths: _nextIntervalMonths,
           price: price,
           visitNumber: res.visitNumber ?? 0,
           appliedRewardLabel: res.rewards.join(' + '),
+          serviceKind: _kind,
         ),
         syncedToLocalCustomerCar: false,
         pendingApproval: res.isPending,
@@ -321,6 +331,7 @@ class _QrScanServiceScreenState extends State<QrScanServiceScreen> {
           nextIntervalMonths: _nextIntervalMonths,
           notes: _notesCtrl.text.trim(),
           costLyd: price,
+          kind: _kind,
         ),
       );
       if (!mounted) return;
@@ -333,8 +344,9 @@ class _QrScanServiceScreenState extends State<QrScanServiceScreen> {
           carSummary: qr.displayCarName,
           servicedAt: _servicedAt,
           odometerKm: odometer,
-          oilType: _oilType,
+          oilType: _isOil ? _oilType : '',
           visitNumber: 0,
+          serviceKind: _kind,
         ),
         syncedToLocalCustomerCar: false,
         queued: true,
@@ -564,9 +576,10 @@ class _QrScanServiceScreenState extends State<QrScanServiceScreen> {
                           ],
                         ),
                       ),
-                      Chip(
-                        label: Text('الزيارة #${eval.upcomingVisitNumber}'),
-                      ),
+                      if (_countsOnCard)
+                        Chip(
+                          label: Text('الزيارة #${eval.upcomingVisitNumber}'),
+                        ),
                     ],
                   ),
                   const SizedBox(height: 8),
@@ -587,7 +600,35 @@ class _QrScanServiceScreenState extends State<QrScanServiceScreen> {
             ),
           ),
           const SizedBox(height: 12),
-          if (eval.hasEarnedReward) ...[
+          Text(
+            'نوع الخدمة',
+            style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w500,
+                ),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              for (final k in WorkshopServiceKind.values)
+                ChoiceChip(
+                  label: Text(k.arabicLabel),
+                  selected: _kind == k,
+                  onSelected: (_) => setState(() => _kind = k),
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          if (!_countsOnCard) ...[
+            Text(
+              'هذه الخدمة لا تُحتسب على بطاقة الولاء: ورشتك تحتسب تغيير الزيت فقط.',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+            ),
+            const SizedBox(height: 12),
+          ] else if (eval.hasEarnedReward) ...[
             Material(
               color: AddadColors.goldBg,
               shape: RoundedRectangleBorder(
@@ -730,89 +771,99 @@ class _QrScanServiceScreenState extends State<QrScanServiceScreen> {
             onTap: _pickDate,
             borderRadius: BorderRadius.circular(12),
             child: InputDecorator(
-              decoration: const InputDecoration(
-                labelText: 'تاريخ التغيير',
-                prefixIcon: Icon(Icons.calendar_today_outlined),
+              decoration: InputDecoration(
+                labelText: _isOil ? 'تاريخ التغيير' : 'تاريخ الخدمة',
+                prefixIcon: const Icon(Icons.calendar_today_outlined),
               ),
               child: Text(ReminderCalculator.formatArabicDate(_servicedAt)),
             ),
           ),
           const SizedBox(height: 12),
-          OilComboField(
-            key: ValueKey('brand-${qr.code}'),
-            labelText: 'ماركة / اسم الزيت (اختياري)',
-            hintText: 'اختر ماركة الزيت',
-            options: OilOptions.brands,
-            initialValue: _oilBrand,
-            prefixIcon: Icons.local_gas_station_outlined,
-            customHintText: 'اكتب اسم الزيت',
-            onChanged: (val) => _oilBrand = val,
-          ),
-          const SizedBox(height: 12),
-          OilComboField(
-            key: ValueKey('type-${qr.code}'),
-            labelText: 'نوع / لزوجة الزيت *',
-            hintText: 'اختر لزوجة الزيت',
-            options: OilOptions.viscosities,
-            initialValue: _oilType,
-            prefixIcon: Icons.oil_barrel_outlined,
-            isRequired: true,
-            requiredMessage: 'يرجى اختيار نوع / لزوجة الزيت',
-            customHintText: 'مثال: 5W-30',
-            onChanged: (val) => _oilType = val,
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: CheckboxListTile(
-                  contentPadding: EdgeInsets.zero,
-                  controlAffinity: ListTileControlAffinity.leading,
-                  title: const Text('فلتر الزيت'),
-                  value: _oilFilterChanged,
-                  onChanged: (v) =>
-                      setState(() => _oilFilterChanged = v ?? false),
+          if (_isOil) ...[
+            OilComboField(
+              key: ValueKey('brand-${qr.code}'),
+              labelText: 'ماركة / اسم الزيت (اختياري)',
+              hintText: 'اختر ماركة الزيت',
+              options: OilOptions.brands,
+              initialValue: _oilBrand,
+              prefixIcon: Icons.local_gas_station_outlined,
+              customHintText: 'اكتب اسم الزيت',
+              onChanged: (val) => _oilBrand = val,
+            ),
+            const SizedBox(height: 12),
+            OilComboField(
+              key: ValueKey('type-${qr.code}'),
+              labelText: 'نوع / لزوجة الزيت *',
+              hintText: 'اختر لزوجة الزيت',
+              options: OilOptions.viscosities,
+              initialValue: _oilType,
+              prefixIcon: Icons.oil_barrel_outlined,
+              isRequired: true,
+              requiredMessage: 'يرجى اختيار نوع / لزوجة الزيت',
+              customHintText: 'مثال: 5W-30',
+              onChanged: (val) => _oilType = val,
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    controlAffinity: ListTileControlAffinity.leading,
+                    title: const Text('فلتر الزيت'),
+                    value: _oilFilterChanged,
+                    onChanged: (v) =>
+                        setState(() => _oilFilterChanged = v ?? false),
+                  ),
                 ),
-              ),
-              Expanded(
-                child: CheckboxListTile(
-                  contentPadding: EdgeInsets.zero,
-                  controlAffinity: ListTileControlAffinity.leading,
-                  title: const Text('فلتر الهواء'),
-                  value: _airFilterChanged,
-                  onChanged: (v) =>
-                      setState(() => _airFilterChanged = v ?? false),
+                Expanded(
+                  child: CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    controlAffinity: ListTileControlAffinity.leading,
+                    title: const Text('فلتر الهواء'),
+                    value: _airFilterChanged,
+                    onChanged: (v) =>
+                        setState(() => _airFilterChanged = v ?? false),
+                  ),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'التغيير القادم بعد',
-            style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w500,
-                ),
-          ),
-          const SizedBox(height: 8),
-          _IntervalChips(
-            label: 'المسافة',
-            values: {3000, 5000, 7000, 10000, _nextIntervalKm}.toList()..sort(),
-            selected: _nextIntervalKm,
-            labelOf: (km) => ReminderCalculator.formatNumber(km),
-            onSelected: (km) => setState(() => _nextIntervalKm = km),
-          ),
-          const SizedBox(height: 8),
-          _IntervalChips(
-            label: 'المدة',
-            values: {3, 6, 9, 12, _nextIntervalMonths}.toList()..sort(),
-            selected: _nextIntervalMonths,
-            labelOf: (m) => m == 12
-                ? '12 شهراً'
-                : m >= 3 && m <= 10
-                    ? '$m أشهر'
-                    : '$m شهر',
-            onSelected: (m) => setState(() => _nextIntervalMonths = m),
-          ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'التغيير القادم بعد',
+              style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w500,
+                  ),
+            ),
+            const SizedBox(height: 8),
+            _IntervalChips(
+              label: 'المسافة',
+              values: {3000, 5000, 7000, 10000, _nextIntervalKm}.toList()
+                ..sort(),
+              selected: _nextIntervalKm,
+              labelOf: (km) => ReminderCalculator.formatNumber(km),
+              onSelected: (km) => setState(() => _nextIntervalKm = km),
+            ),
+            const SizedBox(height: 8),
+            _IntervalChips(
+              label: 'المدة',
+              values: {3, 6, 9, 12, _nextIntervalMonths}.toList()..sort(),
+              selected: _nextIntervalMonths,
+              labelOf: (m) => m == 12
+                  ? '12 شهراً'
+                  : m >= 3 && m <= 10
+                      ? '$m أشهر'
+                      : '$m شهر',
+              onSelected: (m) => setState(() => _nextIntervalMonths = m),
+            ),
+          ] else
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              controlAffinity: ListTileControlAffinity.leading,
+              title: const Text('فلتر الهواء'),
+              value: _airFilterChanged,
+              onChanged: (v) => setState(() => _airFilterChanged = v ?? false),
+            ),
           const SizedBox(height: 12),
           TextFormField(
             controller: _priceCtrl,
@@ -842,9 +893,13 @@ class _QrScanServiceScreenState extends State<QrScanServiceScreen> {
                   )
                 : const Icon(Icons.check_circle_outline),
             label: Text(
-              eval.hasEarnedReward && (_onServer || _applyReward)
-                  ? 'اعتماد التغييرة وتطبيق المكافأة'
-                  : 'اعتماد وحفظ تغييرة الزيت',
+              _countsOnCard &&
+                      eval.hasEarnedReward &&
+                      (_onServer || _applyReward)
+                  ? 'اعتماد ${_isOil ? 'التغييرة' : 'الخدمة'} وتطبيق المكافأة'
+                  : _isOil
+                      ? 'اعتماد وحفظ تغييرة الزيت'
+                      : 'اعتماد وحفظ الخدمة',
             ),
             style: FilledButton.styleFrom(
               minimumSize: const Size.fromHeight(52),

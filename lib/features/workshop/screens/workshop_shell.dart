@@ -119,7 +119,7 @@ class _WorkshopShellState extends State<WorkshopShell>
   bool get _onServer => widget.remote.isEnabledFor(_workshopId);
 
   Future<void> _loadWorkshopData() async {
-    final workshop = await _workshopStorage.loadWorkshopProfile(_workshopId);
+    var workshop = await _workshopStorage.loadWorkshopProfile(_workshopId);
     var rules = await _workshopStorage.loadLoyaltyRules(_workshopId);
     var records = await _workshopStorage.loadServiceRecords(_workshopId);
     final staff = await _workshopStorage.loadStaffAccounts(_workshopId);
@@ -133,6 +133,11 @@ class _WorkshopShellState extends State<WorkshopShell>
         records = data.records;
         rules = data.rules;
         contacts = {...contacts, ...data.contacts};
+        final settings = data.settings;
+        if (settings != null) {
+          workshop = _withCardSettings(workshop, settings);
+          await _workshopStorage.saveWorkshopProfile(workshop);
+        }
       }
     }
     if (!mounted) return;
@@ -160,6 +165,7 @@ class _WorkshopShellState extends State<WorkshopShell>
           records: data.records,
           contacts: data.contacts,
           rules: uploaded,
+          settings: data.settings,
         );
       }
       await _workshopStorage.saveServiceRecords(_workshopId, data.records);
@@ -297,12 +303,40 @@ class _WorkshopShellState extends State<WorkshopShell>
     await _workshopStorage.saveLoyaltyRules(_workshopId, saved);
   }
 
-  Future<void> _updateTrackingScope(LoyaltyTrackingScope scope) async {
+  static WorkshopProfile _withCardSettings(
+    WorkshopProfile w,
+    LoyaltyCardSettings s,
+  ) =>
+      w.copyWith(
+        loyaltyTrackingScope: s.scope,
+        loyaltyAnyService: s.anyService,
+        loyaltyExpiryMonths: s.expiryMonths,
+        clearLoyaltyExpiry: s.expiryMonths == null,
+      );
+
+  /// Saves the card's rules on the device and, when online, on the server.
+  Future<void> _updateCardSettings(LoyaltyCardSettings settings) async {
     final workshop = _workshop;
     if (workshop == null) return;
-    await _updateWorkshopProfile(
-      workshop.copyWith(loyaltyTrackingScope: scope),
-    );
+    final updated = _withCardSettings(workshop, settings);
+    setState(() => _workshop = updated);
+    await _workshopStorage.saveWorkshopProfile(updated);
+    if (!_onServer) return;
+    try {
+      await widget.remote.saveCardSettings(settings);
+    } catch (e) {
+      debugPrint('WorkshopShell: card settings not saved on the server: $e');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'حُفظت قواعد البطاقة على هذا الجهاز فقط. تأكد من الاتصال واحفظها مجدداً.',
+            ),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    }
   }
 
   Future<void> _updateThemePreference(AppThemePreference pref) async {
@@ -388,7 +422,7 @@ class _WorkshopShellState extends State<WorkshopShell>
             rules: _rules,
             records: _records,
             onRulesChanged: _updateRules,
-            onTrackingScopeChanged: _updateTrackingScope,
+            onCardSettingsChanged: _updateCardSettings,
           ),
           WorkshopProfileScreen(
             workshop: _workshop!,

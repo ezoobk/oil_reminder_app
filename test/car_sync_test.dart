@@ -175,7 +175,10 @@ void main() {
     };
 
     await storage.saveCars(
-      [car.copyWith(currentKm: 51000, currentKmUpdatedAt: DateTime(2026, 12, 3))],
+      [
+        car.copyWith(
+            currentKm: 51000, currentKmUpdatedAt: DateTime(2026, 12, 3))
+      ],
       accountId: _user,
     );
     await sync.sync(_user);

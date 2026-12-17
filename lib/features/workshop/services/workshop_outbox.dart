@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../models/workshop_models.dart';
 import 'workshop_remote.dart';
 
 /// A change the workshop recorded while offline, waiting to be sent.
@@ -20,6 +21,7 @@ class QueuedChange {
     required this.nextIntervalMonths,
     this.notes = '',
     this.costLyd,
+    this.kind = WorkshopServiceKind.oilChange,
   });
 
   /// The same id is sent every time, so the server records it once.
@@ -36,6 +38,7 @@ class QueuedChange {
   final int nextIntervalMonths;
   final String notes;
   final double? costLyd;
+  final WorkshopServiceKind kind;
 
   Map<String, dynamic> toJson() => {
         'logId': logId,
@@ -51,6 +54,7 @@ class QueuedChange {
         'nextIntervalMonths': nextIntervalMonths,
         'notes': notes,
         'costLyd': costLyd,
+        'kind': kind.name,
       };
 
   static QueuedChange fromJson(Map<String, dynamic> j) => QueuedChange(
@@ -67,6 +71,7 @@ class QueuedChange {
         nextIntervalMonths: (j['nextIntervalMonths'] as num?)?.toInt() ?? 6,
         notes: j['notes'] as String? ?? '',
         costLyd: (j['costLyd'] as num?)?.toDouble(),
+        kind: WorkshopServiceKind.fromServer(j['kind'] as String?),
       );
 }
 
@@ -140,6 +145,7 @@ class WorkshopOutbox {
           nextIntervalMonths: c.nextIntervalMonths,
           notes: c.notes,
           costLyd: c.costLyd,
+          kind: c.kind,
         );
         sent++;
       } on WorkshopRemoteRejected catch (e) {

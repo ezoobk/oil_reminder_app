@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../services/reminder_calculator.dart';
 import '../../../theme/addad_theme.dart';
 import '../models/workshop_models.dart';
+import '../services/workshop_remote.dart' show LoyaltyCardSettings;
 
 /// «بطاقة الولاء» — تحرير قواعد المكافآت كما في تصميم الهوية:
 /// معاينة كما يراها الزبون، قواعد البطاقة، بطاقة لكل مكافأة، ثم «حفظ البطاقة».
@@ -15,7 +16,7 @@ class LoyaltyRulesScreen extends StatefulWidget {
     required this.rules,
     required this.records,
     required this.onRulesChanged,
-    required this.onTrackingScopeChanged,
+    required this.onCardSettingsChanged,
   });
 
   final WorkshopProfile workshop;
@@ -23,7 +24,7 @@ class LoyaltyRulesScreen extends StatefulWidget {
   final List<LoyaltyRule> rules;
   final List<WorkshopServiceRecord> records;
   final ValueChanged<List<LoyaltyRule>> onRulesChanged;
-  final ValueChanged<LoyaltyTrackingScope> onTrackingScopeChanged;
+  final ValueChanged<LoyaltyCardSettings> onCardSettingsChanged;
 
   @override
   State<LoyaltyRulesScreen> createState() => _LoyaltyRulesScreenState();
@@ -116,20 +117,38 @@ class _RewardDraft {
 class _LoyaltyRulesScreenState extends State<LoyaltyRulesScreen> {
   final List<_RewardDraft> _drafts = [];
   bool _removedAny = false;
+  late LoyaltyTrackingScope _scope;
+  late bool _anyService;
+  int? _expiryMonths;
 
   @override
   void initState() {
     super.initState();
     _resetDrafts();
+    _resetSettings();
   }
+
+  void _resetSettings() {
+    _scope = widget.workshop.loyaltyTrackingScope;
+    _anyService = widget.workshop.loyaltyAnyService;
+    _expiryMonths = widget.workshop.loyaltyExpiryMonths;
+  }
+
+  bool get _settingsDirty =>
+      _scope != widget.workshop.loyaltyTrackingScope ||
+      _anyService != widget.workshop.loyaltyAnyService ||
+      _expiryMonths != widget.workshop.loyaltyExpiryMonths;
 
   @override
   void didUpdateWidget(covariant LoyaltyRulesScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     // بعد الحفظ قد يعيد الخادم معرّفات جديدة: نعيد بناء المسودة ما لم تكن
     // هناك تعديلات لم تُحفظ.
-    if (!identical(oldWidget.rules, widget.rules) && !_dirty) {
+    if (!identical(oldWidget.rules, widget.rules) && !_rulesDirty) {
       _resetDrafts();
+    }
+    if (!identical(oldWidget.workshop, widget.workshop) && !_settingsDirty) {
+      _resetSettings();
     }
   }
 
@@ -151,7 +170,9 @@ class _LoyaltyRulesScreenState extends State<LoyaltyRulesScreen> {
     _removedAny = false;
   }
 
-  bool get _dirty =>
+  bool get _dirty => _rulesDirty || _settingsDirty;
+
+  bool get _rulesDirty =>
       _removedAny ||
       _drafts.length != widget.rules.length ||
       _drafts.any((d) => d.differsFrom(d.base));
@@ -197,6 +218,17 @@ class _LoyaltyRulesScreenState extends State<LoyaltyRulesScreen> {
         return;
       }
     }
+    if (_settingsDirty) {
+      widget.onCardSettingsChanged((
+        scope: _scope,
+        anyService: _anyService,
+        expiryMonths: _expiryMonths,
+      ));
+    }
+    if (!_rulesDirty) {
+      _snack('حُفظت البطاقة');
+      return;
+    }
     final now = DateTime.now();
     final next = [for (final d in _drafts) d.toRule(widget.workshop.id, now)];
     widget.onRulesChanged(next);
@@ -210,11 +242,12 @@ class _LoyaltyRulesScreenState extends State<LoyaltyRulesScreen> {
         ..addAll(next.map(_RewardDraft.fromRule));
       _removedAny = false;
     });
+    _snack('حُفظت البطاقة');
+  }
+
+  void _snack(String text) {
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('حُفظت البطاقة'),
-        behavior: SnackBarBehavior.floating,
-      ),
+      SnackBar(content: Text(text), behavior: SnackBarBehavior.floating),
     );
   }
 
@@ -250,24 +283,55 @@ class _LoyaltyRulesScreenState extends State<LoyaltyRulesScreen> {
                   label: 'نحتسب الزيارات',
                   child: _Segments<LoyaltyTrackingScope>(
                     values: LoyaltyTrackingScope.values,
-                    selected: widget.workshop.loyaltyTrackingScope,
+                    selected: _scope,
                     label: (s) => s.shortLabel,
-                    onChanged: editable ? widget.onTrackingScopeChanged : null,
+                    onChanged:
+                        editable ? (v) => setState(() => _scope = v) : null,
+                  ),
+                ),
+                _Labeled(
+                  label: 'ما الذي يُعدّ زيارة؟',
+                  child: _Segments<bool>(
+                    values: const [false, true],
+                    selected: _anyService,
+                    label: (any) => any ? 'أي خدمة' : 'تغيير زيت فقط',
+                    onChanged: editable
+                        ? (v) => setState(() => _anyService = v)
+                        : null,
+                  ),
+                ),
+                _Labeled(
+                  label: 'تسقط الزيارات بعد',
+                  child: _Segments<int?>(
+                    values: const [6, 12, null],
+                    selected: _expiryMonths,
+                    label: (m) => switch (m) {
+                      null => 'لا تسقط',
+                      12 => '12 شهراً',
+                      _ => '$m أشهر',
+                    },
+                    onChanged: editable
+                        ? (v) => setState(() => _expiryMonths = v)
+                        : null,
                   ),
                 ),
                 Text(
-                  widget.workshop.loyaltyTrackingScope ==
-                          LoyaltyTrackingScope.perCar
-                      ? 'كل سيارة لها بطاقتها، حتى لو كانت لنفس الزبون.'
-                      : 'تُجمع زيارات كل سيارات الزبون في بطاقة واحدة.',
+                  [
+                    _scope == LoyaltyTrackingScope.perCar
+                        ? 'كل سيارة لها بطاقتها، حتى لو كانت لنفس الزبون.'
+                        : 'تُجمع زيارات كل سيارات الزبون في بطاقة واحدة.',
+                    _anyService
+                        ? 'كل خدمة يسجّلها فريقك تُعدّ زيارة.'
+                        : 'تُعدّ الزيارة عند تغيير الزيت فقط.',
+                    _expiryMonths == null
+                        ? 'الزيارات لا تسقط.'
+                        : 'الزيارة الأقدم من ${_expiryMonths == 12 ? '12 شهراً' : '$_expiryMonths أشهر'} تسقط من البطاقة.',
+                  ].join(' '),
                   style: const TextStyle(
                     fontSize: 12,
                     color: AddadColors.inkMuted,
+                    height: 1.6,
                   ),
-                ),
-                const Text(
-                  'تُحتسب الزيارة عند كل تغيير زيت يسجّله فريقك.',
-                  style: TextStyle(fontSize: 12, color: AddadColors.inkMuted),
                 ),
               ],
             ),

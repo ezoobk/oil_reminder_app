@@ -211,4 +211,45 @@ void main() {
       comment: 'ممتاز',
     );
   }, skip: skip);
+
+  test('card rules: a tyre visit counts only once the workshop allows it',
+      () async {
+    // The car is now with workshop B (previous test).
+    Future<RemoteServiceResult> tyres() => remote2.recordOilChange(
+          logId: const Uuid().v4(),
+          vehicleId: carId,
+          odometerKm: 112000,
+          performedOn: DateTime.now(),
+          oilBrand: '',
+          oilType: '',
+          oilFilterChanged: false,
+          airFilterChanged: false,
+          nextIntervalKm: 5000,
+          nextIntervalMonths: 6,
+          kind: WorkshopServiceKind.tires,
+        );
+    final notCounted = await tyres();
+    expect(notCounted.visitNumber, isNull);
+    var links = await customer.fetchLinks();
+    expect(links.single.countedVisits, 1);
+
+    await remote2.saveCardSettings((
+      scope: LoyaltyTrackingScope.perCar,
+      anyService: true,
+      expiryMonths: 12,
+    ));
+    final counted = await tyres();
+    expect(counted.visitNumber, 2);
+    links = await customer.fetchLinks();
+    expect(links.single.countedVisits, 2);
+
+    final ws2 = links.single.workshop.id;
+    final data = await remote2.fetch(ws2);
+    expect(data.settings?.anyService, isTrue);
+    expect(data.settings?.expiryMonths, 12);
+    expect(
+      data.records.where((r) => r.serviceKind == WorkshopServiceKind.tires),
+      hasLength(2),
+    );
+  }, skip: skip);
 }

@@ -14,7 +14,8 @@ class _Remote implements CustomerWorkshopRemote {
   Future<List<ServerWorkshopLink>> fetchLinks() async => const [];
 
   @override
-  Future<void> respond(String linkId, {required bool approve, String reason = ''}) async {}
+  Future<void> respond(String linkId,
+      {required bool approve, String reason = ''}) async {}
 
   @override
   Future<void> submitReview({

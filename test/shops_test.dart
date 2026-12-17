@@ -28,7 +28,8 @@ void main() {
   });
 
   group('WorkshopStorageService Certified Shops & Reviews', () {
-    test('seeds certified workshops with reviews and excludes uncertified shops',
+    test(
+        'seeds certified workshops with reviews and excludes uncertified shops',
         () async {
       final storage = StorageService();
       final workshopStorage = WorkshopStorageService(storage: storage);
@@ -108,7 +109,9 @@ void main() {
       );
       expect(updatedSubmit, hasLength(initialCount + 1));
       expect(
-        updatedSubmit.firstWhere((r) => r.authorAccountId == 'acc-customer-1').rating,
+        updatedSubmit
+            .firstWhere((r) => r.authorAccountId == 'acc-customer-1')
+            .rating,
         5,
       );
 

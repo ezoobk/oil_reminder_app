@@ -24,6 +24,37 @@ enum LoyaltyTrackingScope {
   }
 }
 
+/// What a workshop did on a visit. Only oil changes move the next-change date.
+enum WorkshopServiceKind {
+  oilChange,
+  maintenance,
+  tires,
+  other;
+
+  String get arabicLabel => switch (this) {
+        WorkshopServiceKind.oilChange => 'تغيير زيت',
+        WorkshopServiceKind.maintenance => 'صيانة',
+        WorkshopServiceKind.tires => 'إطارات',
+        WorkshopServiceKind.other => 'خدمة أخرى',
+      };
+
+  /// `maintenance_logs.kind` on the server.
+  String get serverName => switch (this) {
+        WorkshopServiceKind.oilChange => 'oil_change',
+        WorkshopServiceKind.maintenance => 'maintenance',
+        WorkshopServiceKind.tires => 'tires',
+        WorkshopServiceKind.other => 'other',
+      };
+
+  bool get isOilChange => this == WorkshopServiceKind.oilChange;
+
+  static WorkshopServiceKind fromServer(String? value) =>
+      WorkshopServiceKind.values.firstWhere(
+        (k) => k.serverName == value || k.name == value,
+        orElse: () => WorkshopServiceKind.oilChange,
+      );
+}
+
 enum LoyaltyRewardType {
   percentageDiscount,
   fixedDiscount,
@@ -58,6 +89,8 @@ class WorkshopProfile {
     this.longitude,
     this.logoBase64 = '',
     this.loyaltyTrackingScope = LoyaltyTrackingScope.perCar,
+    this.loyaltyAnyService = false,
+    this.loyaltyExpiryMonths,
     this.isCertified = true,
     required this.createdAt,
   });
@@ -75,6 +108,12 @@ class WorkshopProfile {
   final double? longitude;
   final String logoBase64;
   final LoyaltyTrackingScope loyaltyTrackingScope;
+
+  /// True: any service is a loyalty visit; false: oil changes only.
+  final bool loyaltyAnyService;
+
+  /// Visits older than this many months drop off the card; null: never.
+  final int? loyaltyExpiryMonths;
   final bool isCertified;
   final DateTime createdAt;
 
@@ -190,6 +229,9 @@ class WorkshopProfile {
     String? logoBase64,
     bool clearLogo = false,
     LoyaltyTrackingScope? loyaltyTrackingScope,
+    bool? loyaltyAnyService,
+    int? loyaltyExpiryMonths,
+    bool clearLoyaltyExpiry = false,
     bool? isCertified,
     DateTime? createdAt,
   }) {
@@ -207,6 +249,10 @@ class WorkshopProfile {
       longitude: clearLongitude ? null : (longitude ?? this.longitude),
       logoBase64: clearLogo ? '' : (logoBase64 ?? this.logoBase64),
       loyaltyTrackingScope: loyaltyTrackingScope ?? this.loyaltyTrackingScope,
+      loyaltyAnyService: loyaltyAnyService ?? this.loyaltyAnyService,
+      loyaltyExpiryMonths: clearLoyaltyExpiry
+          ? null
+          : (loyaltyExpiryMonths ?? this.loyaltyExpiryMonths),
       isCertified: isCertified ?? this.isCertified,
       createdAt: createdAt ?? this.createdAt,
     );
@@ -226,6 +272,8 @@ class WorkshopProfile {
         'longitude': longitude,
         'logoBase64': logoBase64,
         'loyaltyTrackingScope': loyaltyTrackingScope.name,
+        'loyaltyAnyService': loyaltyAnyService,
+        'loyaltyExpiryMonths': loyaltyExpiryMonths,
         'isCertified': isCertified,
         'createdAt': createdAt.toIso8601String(),
       };
@@ -251,6 +299,8 @@ class WorkshopProfile {
       loyaltyTrackingScope: LoyaltyTrackingScope.fromName(
         json['loyaltyTrackingScope'] as String?,
       ),
+      loyaltyAnyService: json['loyaltyAnyService'] == true,
+      loyaltyExpiryMonths: (json['loyaltyExpiryMonths'] as num?)?.toInt(),
       isCertified: (json['isCertified'] as bool?) ?? true,
       createdAt: DateTime.tryParse((json['createdAt'] as String?) ?? '') ?? now,
     );
@@ -439,6 +489,7 @@ class WorkshopServiceRecord {
     required this.visitNumber,
     this.appliedRewardRuleId = '',
     this.appliedRewardLabel = '',
+    this.serviceKind = WorkshopServiceKind.oilChange,
   });
 
   final String id;
@@ -465,6 +516,7 @@ class WorkshopServiceRecord {
   final int visitNumber;
   final String appliedRewardRuleId;
   final String appliedRewardLabel;
+  final WorkshopServiceKind serviceKind;
 
   bool get hasAppliedReward => appliedRewardLabel.trim().isNotEmpty;
 
@@ -590,6 +642,7 @@ class WorkshopServiceRecord {
         'visitNumber': visitNumber,
         'appliedRewardRuleId': appliedRewardRuleId,
         'appliedRewardLabel': appliedRewardLabel,
+        'serviceKind': serviceKind.name,
       };
 
   factory WorkshopServiceRecord.fromJson(Map<String, dynamic> json) {
@@ -626,6 +679,8 @@ class WorkshopServiceRecord {
           ((json['appliedRewardRuleId'] as String?) ?? '').trim(),
       appliedRewardLabel:
           ((json['appliedRewardLabel'] as String?) ?? '').trim(),
+      serviceKind:
+          WorkshopServiceKind.fromServer(json['serviceKind'] as String?),
     );
   }
 }

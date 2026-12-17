@@ -84,13 +84,38 @@ class SupabaseCustomerWorkshopRemote implements CustomerWorkshopRemote {
         .inFilter('status', ['active', 'pending'])
         .order('created_at', ascending: true)
         .timeout(_timeout);
+    return parseLinks(links, await _visitRows());
+  }
+
+  /// One row per counted visit, as [parseLinks] reads them. The server's
+  /// `my_loyalty_cards` applies the workshop's card rules (what counts, when
+  /// visits drop off, per car or per customer); without migration 0009 every
+  /// counted visit is used.
+  Future<List<Map<String, dynamic>>> _visitRows() async {
+    try {
+      final cards = await _client.rpc('my_loyalty_cards').timeout(_timeout);
+      return cardRowsToVisits(cards);
+    } on PostgrestException catch (e) {
+      debugPrint('CustomerWorkshopRemote: no my_loyalty_cards: ${e.message}');
+    }
     final visits = await _client
         .from('loyalty_visits')
         .select('vehicle_id, workshop_id')
         .eq('counted', true)
+        .not('visit_number', 'is', null)
         .timeout(_timeout);
-    return parseLinks(links, visits);
+    return List<Map<String, dynamic>>.from(visits);
   }
+
+  /// Expands `my_loyalty_cards` rows into one row per visit on the card.
+  @visibleForTesting
+  static List<Map<String, dynamic>> cardRowsToVisits(Object? cards) => [
+        for (final c in (cards as List? ?? const []))
+          for (var i = 0;
+              i < (((c as Map)['visits'] as num?)?.toInt() ?? 0);
+              i++)
+            {'vehicle_id': c['vehicle_id'], 'workshop_id': c['workshop_id']},
+      ];
 
   @visibleForTesting
   static List<ServerWorkshopLink> parseLinks(

@@ -81,7 +81,8 @@ void main() {
       expect(status.daysRemaining, 5);
     });
 
-    test('returns overdue when mileage exceeds due limit even if date is early', () {
+    test('returns overdue when mileage exceeds due limit even if date is early',
+        () {
       final config = baseConfig().copyWith(currentKm: 55200);
       final status = ReminderCalculator.evaluate(
         config,
@@ -145,7 +146,9 @@ void main() {
   });
 
   group('OilReminderConfig car details & document validity', () {
-    test('serializes and deserializes make, model, year, vin, plate, and expiry dates', () {
+    test(
+        'serializes and deserializes make, model, year, vin, plate, and expiry dates',
+        () {
       final original = OilReminderConfig(
         id: 'car-42',
         carName: 'تويوتا (Toyota) كامري 2023',
@@ -201,7 +204,9 @@ void main() {
       expect(cleared.roadStampExpiryDate, isNull);
     });
 
-    test('evaluateDocumentValidity distinguishes valid, expiringSoon, and expired', () {
+    test(
+        'evaluateDocumentValidity distinguishes valid, expiringSoon, and expired',
+        () {
       final now = DateTime(2026, 12, 2);
 
       final valid = ReminderCalculator.evaluateDocumentValidity(
@@ -352,7 +357,9 @@ void main() {
   });
 
   group('Default seeded data & StorageService', () {
-    test('seeds at least two detailed cars and one custom reminder on fresh storage', () async {
+    test(
+        'seeds at least two detailed cars and one custom reminder on fresh storage',
+        () async {
       SharedPreferences.setMockInitialValues({});
       final storage = StorageService();
 
@@ -382,7 +389,9 @@ void main() {
   });
 
   group('Car QR code generation & multi-account isolation', () {
-    test('buildCarQrPayload includes username, car id, basic info, and unique code', () {
+    test(
+        'buildCarQrPayload includes username, car id, basic info, and unique code',
+        () {
       final base = OilReminderConfig.initial(id: 'car-99').copyWith(
         make: 'تويوتا (Toyota)',
         model: 'كامري',
@@ -430,7 +439,9 @@ void main() {
       expect(validation.status, QrValidationStatus.valid);
     });
 
-    test('StorageService supports multi-account auth and isolates cars & reminders', () async {
+    test(
+        'StorageService supports multi-account auth and isolates cars & reminders',
+        () async {
       SharedPreferences.setMockInitialValues({});
       final storage = StorageService();
 
@@ -481,7 +492,8 @@ void main() {
       expect(await storage.loadCars(accountId: regB.account!.id), isEmpty);
 
       // Wrong password fails login; valid password restores account A + its car.
-      final badLogin = await storage.login(username: 'ahmed99', password: 'wrong');
+      final badLogin =
+          await storage.login(username: 'ahmed99', password: 'wrong');
       expect(badLogin.isSuccess, isFalse);
 
       final goodLogin = await storage.login(

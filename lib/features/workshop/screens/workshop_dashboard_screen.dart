@@ -60,6 +60,8 @@ class WorkshopDashboardScreen extends StatelessWidget {
         records: records,
         rules: rules,
         scope: workshop.loyaltyTrackingScope,
+        anyService: workshop.loyaltyAnyService,
+        expiryMonths: workshop.loyaltyExpiryMonths,
       ),
       records: records,
     ).length;

@@ -130,7 +130,8 @@ void main() {
 
     test('null when the workshop has no rule left to earn', () {
       expect(
-        LoyaltyCardProgress.build(rules: [_rule('gift', 3)], completedVisits: 4),
+        LoyaltyCardProgress.build(
+            rules: [_rule('gift', 3)], completedVisits: 4),
         isNull,
       );
       expect(LoyaltyCardProgress.build(rules: [], completedVisits: 1), isNull);

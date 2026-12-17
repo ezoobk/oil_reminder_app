@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:oil_reminder_app/features/workshop/models/workshop_models.dart';
 import 'package:oil_reminder_app/features/workshop/screens/loyalty_rules_screen.dart';
+import 'package:oil_reminder_app/features/workshop/services/workshop_remote.dart';
 import 'package:oil_reminder_app/theme/addad_theme.dart';
 
 void main() {
@@ -20,9 +21,12 @@ void main() {
     createdAt: DateTime(2026, 1, 1),
   );
 
+  final settingsSaves = <LoyaltyCardSettings>[];
+
   Future<List<List<LoyaltyRule>>> pump(WidgetTester tester,
       {bool owner = true, List<LoyaltyRule>? rules}) async {
     final saves = <List<LoyaltyRule>>[];
+    settingsSaves.clear();
     tester.view.physicalSize = const Size(390, 2000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -36,7 +40,7 @@ void main() {
           rules: rules ?? [gift],
           records: const [],
           onRulesChanged: saves.add,
-          onTrackingScopeChanged: (_) {},
+          onCardSettingsChanged: settingsSaves.add,
         ),
       ),
     ));
@@ -102,5 +106,23 @@ void main() {
     expect(find.text('حفظ البطاقة'), findsNothing);
     expect(find.text('حذف المكافأة'), findsNothing);
     expect(find.text('صاحب الورشة وحده يعدّل البطاقة.'), findsOneWidget);
+  });
+
+  testWidgets('card rules are saved with «حفظ البطاقة»', (tester) async {
+    final saves = await pump(tester);
+    expect(find.text('تغيير زيت فقط'), findsOneWidget);
+    await tester.tap(find.text('أي خدمة'));
+    await tester.tap(find.text('6 أشهر'));
+    await tester.tap(find.text('لكل زبون'));
+    await tester.pump();
+    expect(settingsSaves, isEmpty);
+    await tester.tap(find.text('حفظ البطاقة'));
+    await tester.pump();
+    expect(settingsSaves, hasLength(1));
+    expect(settingsSaves.single.anyService, isTrue);
+    expect(settingsSaves.single.expiryMonths, 6);
+    expect(settingsSaves.single.scope, LoyaltyTrackingScope.perCustomer);
+    // Rewards were not touched, so they are not re-sent.
+    expect(saves, isEmpty);
   });
 }

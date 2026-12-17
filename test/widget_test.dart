@@ -363,7 +363,8 @@ void main() {
             body: Center(
               child: ElevatedButton(
                 onPressed: () async {
-                  savedCar = await Navigator.of(context).push<OilReminderConfig>(
+                  savedCar =
+                      await Navigator.of(context).push<OilReminderConfig>(
                     MaterialPageRoute(builder: (_) => const CarFormScreen()),
                   );
                 },
@@ -402,7 +403,8 @@ void main() {
     );
 
     // Fill mandatory make, model, and year.
-    await tester.ensureVisible(find.byType(DropdownButtonFormField<String>).first);
+    await tester
+        .ensureVisible(find.byType(DropdownButtonFormField<String>).first);
     await tester.tap(find.byType(DropdownButtonFormField<String>).first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('هيونداي (Hyundai)').last);
@@ -438,7 +440,11 @@ void main() {
     await tester.pumpAndSettle();
 
     // Pick validity dates for التأمين, الفحص الفني, and دمغة الجول.
-    for (final label in ['صلاحية التأمين', 'صلاحية الفحص الفني', 'صلاحية دمغة الجول']) {
+    for (final label in [
+      'صلاحية التأمين',
+      'صلاحية الفحص الفني',
+      'صلاحية دمغة الجول'
+    ]) {
       await tester.ensureVisible(find.text(label));
       await tester.pumpAndSettle();
       await tester.tap(find.text(label));
@@ -559,7 +565,8 @@ void main() {
     expect(find.textContaining('@demo'), findsOneWidget);
     expect(find.textContaining(car.id), findsOneWidget);
     expect(
-      find.text(ReminderCalculator.buildCarQrCodeIdentifier(car, username: 'demo')),
+      find.text(
+          ReminderCalculator.buildCarQrCodeIdentifier(car, username: 'demo')),
       findsOneWidget,
     );
 
@@ -833,7 +840,8 @@ void main() {
             body: Center(
               child: ElevatedButton(
                 onPressed: () async {
-                  savedCar = await Navigator.of(context).push<OilReminderConfig>(
+                  savedCar =
+                      await Navigator.of(context).push<OilReminderConfig>(
                     MaterialPageRoute(builder: (_) => const CarFormScreen()),
                   );
                 },
@@ -863,7 +871,8 @@ void main() {
     );
 
     // Enter only VIN (leave license plate empty).
-    await tester.ensureVisible(find.widgetWithText(TextFormField, 'رقم الشاصي'));
+    await tester
+        .ensureVisible(find.widgetWithText(TextFormField, 'رقم الشاصي'));
     await tester.enterText(
       find.widgetWithText(TextFormField, 'رقم الشاصي'),
       '3N1CN7AP9FL123456',

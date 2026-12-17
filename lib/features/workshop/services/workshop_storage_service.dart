@@ -388,16 +388,23 @@ class WorkshopStorageService {
     String notes = '',
     double? price,
     LoyaltyRule? appliedReward,
+    WorkshopServiceKind kind = WorkshopServiceKind.oilChange,
   }) async {
     final existingRecords = await loadServiceRecords(workshop.id);
+    final isOil = kind.isOilChange;
+    // A service that does not count keeps visit 0, like on the server.
+    final countsOnCard = workshop.loyaltyAnyService || isOil;
     final completedVisits = LoyaltyEngine.countCompletedVisits(
       records: existingRecords,
       scope: workshop.loyaltyTrackingScope,
+      anyService: workshop.loyaltyAnyService,
+      expiryMonths: workshop.loyaltyExpiryMonths,
       carCode: qrData.code,
       carId: qrData.carId,
       customerUsername: qrData.username,
     );
-    final visitNumber = completedVisits + 1;
+    final visitNumber = countsOnCard ? completedVisits + 1 : 0;
+    if (!countsOnCard) appliedReward = null;
 
     final localMatch = await lookupLocalCustomerCar(qrData);
     final resolvedUsername = qrData.username.isNotEmpty
@@ -424,14 +431,15 @@ class WorkshopStorageService {
       vin: resolvedVin,
       servicedAt: servicedAt,
       odometerKm: odometerKm,
-      oilBrand: oilBrand.trim(),
-      oilType: oilType.trim(),
-      oilFilterChanged: oilFilterChanged,
+      oilBrand: isOil ? oilBrand.trim() : '',
+      oilType: isOil ? oilType.trim() : '',
+      oilFilterChanged: isOil && oilFilterChanged,
       airFilterChanged: airFilterChanged,
       nextIntervalKm: nextIntervalKm,
       nextIntervalMonths: nextIntervalMonths,
       notes: notes.trim(),
       price: price,
+      serviceKind: kind,
       recordedByAccountId: staffAccount.id,
       recordedByUsername: staffAccount.username,
       recordedByName: staffAccount.profile.displayName,
@@ -443,7 +451,8 @@ class WorkshopStorageService {
     await saveServiceRecords(workshop.id, [record, ...existingRecords]);
 
     bool syncedToCar = false;
-    if (localMatch != null) {
+    // Only an oil change moves the customer's next-change date.
+    if (localMatch != null && isOil) {
       final cars = await _storage.loadCars(accountId: localMatch.account.id);
       final targetCar = localMatch.car;
       final newEntry = OilHistoryEntry(

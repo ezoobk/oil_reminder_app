@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:oil_reminder_app/features/workshop/models/workshop_models.dart';
+import 'package:oil_reminder_app/features/workshop/services/customer_workshop_remote.dart';
+import 'package:oil_reminder_app/features/workshop/services/loyalty_engine.dart';
 import 'package:oil_reminder_app/features/workshop/screens/qr_scan_service_screen.dart';
 import 'package:oil_reminder_app/features/workshop/services/workshop_outbox.dart';
 import 'package:oil_reminder_app/features/workshop/services/workshop_remote.dart';
@@ -16,6 +18,12 @@ const _wsId = '50000000-0000-0000-0000-000000000001';
 
 class _FakeRemote implements WorkshopRemote {
   final logIds = <String>[];
+  final kinds = <WorkshopServiceKind>[];
+  final savedSettings = <LoyaltyCardSettings>[];
+
+  @override
+  Future<void> saveCardSettings(LoyaltyCardSettings settings) async =>
+      savedSettings.add(settings);
   final List<Object> answers = [];
 
   @override
@@ -35,8 +43,10 @@ class _FakeRemote implements WorkshopRemote {
     required int nextIntervalMonths,
     String notes = '',
     double? costLyd,
+    WorkshopServiceKind kind = WorkshopServiceKind.oilChange,
   }) async {
     logIds.add(logId);
+    kinds.add(kind);
     final next = answers.removeAt(0);
     if (next is Exception) throw next;
     return next as RemoteServiceResult;
@@ -47,7 +57,8 @@ class _FakeRemote implements WorkshopRemote {
       const WorkshopRemoteData(records: [], contacts: {}, rules: []);
 
   @override
-  Future<List<LoyaltyRule>> saveRules(String id, List<LoyaltyRule> r) async => r;
+  Future<List<LoyaltyRule>> saveRules(String id, List<LoyaltyRule> r) async =>
+      r;
 }
 
 Widget _app(Widget home) => MaterialApp(
@@ -237,6 +248,161 @@ void main() {
     expect(remote.logIds.toSet(), hasLength(1));
     expect(result?.pendingApproval, isTrue);
     expect(result?.record.carId, _carId);
+  });
+
+  testWidgets('another service hides the oil fields and is sent with its kind',
+      (tester) async {
+    final remote = _FakeRemote()
+      ..answers.add(const RemoteServiceResult(linkStatus: 'active'));
+    RecordServiceResult? result;
+    final workshop = WorkshopProfile(
+      id: _wsId,
+      shopName: 'ورشة أ',
+      createdAt: DateTime(2026),
+    );
+    final staff = UserAccount(
+      id: 'u',
+      username: 'shop',
+      passwordHash: '',
+      salt: '',
+      role: AccountRole.workshop,
+      profile: const UserProfile(),
+      createdAt: DateTime(2026),
+    );
+    await tester.pumpWidget(_app(Builder(
+      builder: (context) => Scaffold(
+        body: TextButton(
+          onPressed: () async {
+            result = await Navigator.of(context).push<RecordServiceResult>(
+              MaterialPageRoute(
+                builder: (_) => QrScanServiceScreen(
+                  workshop: workshop,
+                  staffAccount: staff,
+                  rules: const [],
+                  existingRecords: const [],
+                  storage: WorkshopStorageService(),
+                  remote: remote,
+                ),
+              ),
+            );
+          },
+          child: const Text('open'),
+        ),
+      ),
+    )));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextField, 'كود السيارة أو محتوى QR'),
+      jsonEncode({'username': 'ahmed', 'carId': _carId, 'code': 'CAR-1'}),
+    );
+    await tester.tap(find.text('قراءة بيانات السيارة'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('إطارات'));
+    await tester.pumpAndSettle();
+    expect(find.text('نوع / لزوجة الزيت *'), findsNothing);
+    expect(find.textContaining('لا تُحتسب على بطاقة الولاء'), findsOneWidget);
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'قراءة العداد الحالية (كم) *'),
+      '142000',
+    );
+    final save = find.text('اعتماد وحفظ الخدمة');
+    await tester.scrollUntilVisible(
+      save,
+      300,
+      scrollable: find
+          .descendant(of: find.byType(Form), matching: find.byType(Scrollable))
+          .first,
+    );
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(remote.kinds, [WorkshopServiceKind.tires]);
+    expect(result?.record.serviceKind, WorkshopServiceKind.tires);
+    expect(result?.record.oilType, '');
+  });
+
+  group('loyalty card rules', () {
+    WorkshopServiceRecord rec(int daysAgo, WorkshopServiceKind kind) =>
+        WorkshopServiceRecord(
+          id: 'r$daysAgo',
+          workshopId: _wsId,
+          carCode: 'CAR-1',
+          carSummary: 'كورولا',
+          servicedAt: DateTime(2026, 12, 17).subtract(Duration(days: daysAgo)),
+          odometerKm: 1,
+          oilType: '',
+          visitNumber: 1,
+          serviceKind: kind,
+        );
+    final now = DateTime(2026, 12, 17);
+    final records = [
+      rec(10, WorkshopServiceKind.oilChange),
+      rec(20, WorkshopServiceKind.tires),
+      rec(250, WorkshopServiceKind.oilChange),
+    ];
+    int count({bool any = false, int? months}) =>
+        LoyaltyEngine.countCompletedVisits(
+          records: records,
+          scope: LoyaltyTrackingScope.perCar,
+          carCode: 'CAR-1',
+          carId: '',
+          customerUsername: '',
+          anyService: any,
+          expiryMonths: months,
+          now: now,
+        );
+
+    test('oil changes only, never expiring', () => expect(count(), 2));
+    test('any service counts the tyres too', () => expect(count(any: true), 3));
+    test('visits older than 6 months drop off', () {
+      expect(count(months: 6), 1);
+      expect(count(months: 12), 2);
+    });
+
+    test('settings and kinds come back from the server rows', () {
+      final s = SupabaseWorkshopRemote.settingsFromRow({
+        'loyalty_scope': 'per_customer',
+        'loyalty_counts': 'any_service',
+        'loyalty_expiry_months': 12,
+      })!;
+      expect(s.scope, LoyaltyTrackingScope.perCustomer);
+      expect(s.anyService, isTrue);
+      expect(s.expiryMonths, 12);
+      expect(SupabaseWorkshopRemote.settingsFromRow(null), isNull);
+      expect(
+          WorkshopServiceKind.fromServer('tires'), WorkshopServiceKind.tires);
+      expect(
+          WorkshopServiceKind.fromServer(null), WorkshopServiceKind.oilChange);
+    });
+
+    test('the customer card count comes from my_loyalty_cards', () {
+      final rows = SupabaseCustomerWorkshopRemote.cardRowsToVisits([
+        {'vehicle_id': 'v1', 'workshop_id': 'w1', 'visits': 3},
+        {'vehicle_id': 'v2', 'workshop_id': 'w1', 'visits': 0},
+      ]);
+      expect(rows, hasLength(3));
+      expect(rows.first, {'vehicle_id': 'v1', 'workshop_id': 'w1'});
+    });
+
+    test('a queued service keeps its kind', () {
+      final c = QueuedChange(
+        logId: 'l',
+        vehicleId: _carId,
+        carSummary: '',
+        odometerKm: 1,
+        performedOn: DateTime(2026),
+        oilBrand: '',
+        oilType: '',
+        oilFilterChanged: false,
+        airFilterChanged: true,
+        nextIntervalKm: 5000,
+        nextIntervalMonths: 6,
+        kind: WorkshopServiceKind.maintenance,
+      );
+      expect(QueuedChange.fromJson(c.toJson()).kind,
+          WorkshopServiceKind.maintenance);
+    });
   });
 
   group('offline queue', () {

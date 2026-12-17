@@ -53,14 +53,16 @@ void main() {
     );
     var plans = await repo.loadPlans();
     expect(plans.map((p) => p.name), ['ثلاثة أشهر', 'سنة']);
-    await repo.savePlan(plan: plans.first.copyWith(priceLyd: 140), actor: actor);
+    await repo.savePlan(
+        plan: plans.first.copyWith(priceLyd: 140), actor: actor);
     plans = await repo.loadPlans();
     expect(plans.first.priceLyd, 140);
   }, skip: skip);
 
   test('workshops list with rules, reviews and visit counts', () async {
     final ws = await repo.loadWorkshops();
-    expect(ws.map((w) => w.profile.shopName), containsAll(['ورشة أ', 'ورشة ب']));
+    expect(
+        ws.map((w) => w.profile.shopName), containsAll(['ورشة أ', 'ورشة ب']));
     final a = ws.singleWhere((w) => w.profile.shopName == 'ورشة أ');
     expect(a.profile.isCertified, isTrue);
     expect(a.loyaltyRules, hasLength(1));

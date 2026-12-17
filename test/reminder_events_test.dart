@@ -3,7 +3,8 @@ import 'package:oil_reminder_app/models/oil_reminder_config.dart';
 import 'package:oil_reminder_app/services/analytics_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-OilReminderConfig _car(String id, {required int currentKm, DateTime? lastChange}) =>
+OilReminderConfig _car(String id,
+        {required int currentKm, DateTime? lastChange}) =>
     OilReminderConfig(
       id: id,
       carName: id,
@@ -35,7 +36,8 @@ void main() {
     ];
 
     expect(
-      await AnalyticsService.instance.logDueReminders(cars, now: now, send: send),
+      await AnalyticsService.instance
+          .logDueReminders(cars, now: now, send: send),
       1,
     );
     expect(sent.single['car_id'], 'soon');
@@ -44,7 +46,8 @@ void main() {
 
     // The same cycle is not logged again.
     expect(
-      await AnalyticsService.instance.logDueReminders(cars, now: now, send: send),
+      await AnalyticsService.instance
+          .logDueReminders(cars, now: now, send: send),
       0,
     );
 
@@ -56,7 +59,8 @@ void main() {
       changed.first.copyWith(lastChangeKm: 105000),
     ];
     expect(
-      await AnalyticsService.instance.logDueReminders(afterChange, now: now, send: send),
+      await AnalyticsService.instance
+          .logDueReminders(afterChange, now: now, send: send),
       1,
     );
   });
