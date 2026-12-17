@@ -91,6 +91,14 @@ class _HistoryScreenState extends State<HistoryScreen> {
                       label: Text(
                           'الكل (${widget.cars.fold<int>(0, (n, c) => n + c.history.length)})'),
                       selected: activeFilterId == null,
+                      showCheckmark: false,
+                      selectedColor: colorScheme.primary,
+                      labelStyle: TextStyle(
+                        color: activeFilterId == null
+                            ? colorScheme.onPrimary
+                            : colorScheme.onSurface,
+                      ),
+                      side: activeFilterId == null ? BorderSide.none : null,
                       onSelected: (_) => setState(() => _selectedCarId = null),
                     ),
                     const SizedBox(width: 8),
