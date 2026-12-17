@@ -6,6 +6,7 @@ import '../models/oil_reminder_config.dart';
 import '../models/user_settings.dart';
 import '../features/workshop/services/customer_workshop.dart';
 import '../features/workshop/services/customer_workshop_remote.dart';
+import '../services/analytics_service.dart';
 import '../services/car_outbox.dart';
 import '../services/car_sync_service.dart';
 import '../widgets/change_workshop_sheet.dart';
@@ -139,7 +140,10 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       canMerge: () => mounted && (ModalRoute.of(context)?.isCurrent ?? true),
     );
     if (!mounted) return;
-    if (result.reachedServer) unawaited(_refreshWorkshopLinks());
+    if (result.reachedServer) {
+      unawaited(_refreshWorkshopLinks());
+      unawaited(AnalyticsService.instance.logDueReminders(_cars));
+    }
     final merged = result.mergedCars;
     final selectedId =
         _selectedCarIndex < _cars.length ? _cars[_selectedCarIndex].id : null;

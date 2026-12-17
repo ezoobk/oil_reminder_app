@@ -119,3 +119,18 @@ reset role;
 select pg_temp.check_that((select count(*) from app_events where event_name = 'workshop_joined') = 1, 'حدث workshop_joined');
 select pg_temp.check_that((select count(*) from app_events where event_name = 'workshop_change_requested') = 1, 'حدث workshop_change_requested');
 select pg_temp.check_that((select count(*) from app_events where event_name = 'workshop_change_approved') = 1, 'حدث workshop_change_approved');
+
+-- ===== التذكير يعيد الزبون (0007) =====
+-- الزبون وصله تذكير قبل 3 أيام، ثم سجّلت ورشته تغييرة.
+insert into app_events (event_name, user_id, properties, created_at)
+values ('reminder_sent', '00000000-0000-0000-0000-0000000000a1',
+        '{"car_id":"30000000-0000-0000-0000-000000000001"}', now() - interval '3 days');
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000b2';
+select record_oil_change(gen_random_uuid(), '30000000-0000-0000-0000-000000000001', 116000);
+select record_oil_change(gen_random_uuid(), '30000000-0000-0000-0000-000000000001', 117000);
+reset role;
+select pg_temp.check_that((select count(*) from app_events where event_name = 'reminder_returned') = 1,
+  'العودة بعد التذكير تُسجّل مرة واحدة');
+select pg_temp.check_that((select (properties ->> 'days_after_reminder')::int from app_events where event_name = 'reminder_returned') = 3,
+  'العودة تسجّل عدد الأيام بعد التذكير');

@@ -627,6 +627,15 @@ class _PilotGatesCard extends StatelessWidget {
               customers > 0 && updated * 2 >= customers,
             ),
             gate(
+              'عادوا لورشتهم خلال 14 يوماً من التذكير',
+              n('reminded_cars') == 0
+                  ? '—'
+                  : '${(n('reminded_cars_returned') * 100 / n('reminded_cars')).round()}٪',
+              '20٪ على الأقل من المستحقين',
+              n('reminded_cars') > 0 &&
+                  n('reminded_cars_returned') * 5 >= n('reminded_cars'),
+            ),
+            gate(
               'ورش لديها 20 زبوناً أو أكثر',
               '${perWorkshop.where((w) => ((w['customers'] as num?) ?? 0) >= 20).length}',
               '3 ورش (الأسبوع 8)',
