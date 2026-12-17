@@ -272,11 +272,11 @@ void main() {
         await tester.tap(find.text('الدخول بحساب الورشة التجريبي'));
         await tester.pumpAndSettle();
 
-        expect(find.text('لوحة الورشة'), findsOneWidget);
+        expect(find.text('مسح كود السيارة وتسجيل تغييرة'), findsOneWidget);
         expect(find.text('مركز النخبة لتغيير الزيوت'), findsOneWidget);
 
         // Open QR scan / service screen.
-        await tester.tap(find.text('مسح كود السيارة وتسجيل تغييرة زيت'));
+        await tester.tap(find.text('مسح كود السيارة وتسجيل تغييرة'));
         await tester.pumpAndSettle();
 
         // Enter the Camry QR payload manually.
@@ -299,7 +299,7 @@ void main() {
         await tester.tap(find.text('اعتماد وحفظ تغييرة الزيت'));
         await tester.pumpAndSettle();
 
-        expect(find.text('لوحة الورشة'), findsOneWidget);
+        expect(find.text('مسح كود السيارة وتسجيل تغييرة'), findsOneWidget);
         expect(find.textContaining('تم اعتماد الزيارة #5'), findsOneWidget);
       },
     );

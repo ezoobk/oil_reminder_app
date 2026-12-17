@@ -38,6 +38,8 @@ class _WorkshopShellState extends State<WorkshopShell> {
   List<LoyaltyRule> _rules = [];
   List<WorkshopServiceRecord> _records = [];
   List<UserAccount> _staffAccounts = [];
+  Map<String, CustomerContact> _contacts = const {};
+  CustomersTab _customersTab = CustomersTab.due;
   bool _loading = true;
   int _tabIndex = 0;
 
@@ -56,14 +58,30 @@ class _WorkshopShellState extends State<WorkshopShell> {
     final rules = await _workshopStorage.loadLoyaltyRules(_workshopId);
     final records = await _workshopStorage.loadServiceRecords(_workshopId);
     final staff = await _workshopStorage.loadStaffAccounts(_workshopId);
+    final contacts = await _loadCustomerContacts();
     if (!mounted) return;
     setState(() {
+      _contacts = contacts;
       _workshop = workshop;
       _rules = rules;
       _records = records;
       _staffAccounts = staff;
       _loading = false;
     });
+  }
+
+  /// Names and phones of customers who have an account on this device.
+  /// Until workshop links move to the server, this is the only source.
+  Future<Map<String, CustomerContact>> _loadCustomerContacts() async {
+    final accounts = await _accountStorage.loadAccounts();
+    return {
+      for (final a in accounts)
+        if (a.role == AccountRole.customer)
+          a.username.toLowerCase(): (
+            name: a.profile.displayName,
+            phone: a.profile.phoneNumber,
+          ),
+    };
   }
 
   Future<void> _refreshStaff() async {
@@ -169,13 +187,24 @@ class _WorkshopShellState extends State<WorkshopShell> {
             rules: _rules,
             records: _records,
             onOpenQrScanner: () => _openQrServiceScreen(),
-            onOpenCustomers: () => setState(() => _tabIndex = 1),
+            onOpenCustomers: () => setState(() {
+              _customersTab = CustomersTab.all;
+              _tabIndex = 1;
+            }),
+            onOpenDueCustomers: () => setState(() {
+              _customersTab = CustomersTab.due;
+              _tabIndex = 1;
+            }),
             onOpenLoyalty: () => setState(() => _tabIndex = 2),
+            onOpenProfile: () => setState(() => _tabIndex = 3),
           ),
           WorkshopCustomersScreen(
             workshop: _workshop!,
             rules: _rules,
             records: _records,
+            contacts: _contacts,
+            tab: _customersTab,
+            onTabChanged: (tab) => _customersTab = tab,
             onQuickServiceForCustomer: (qrData) =>
                 _openQrServiceScreen(initialQrData: qrData),
           ),
