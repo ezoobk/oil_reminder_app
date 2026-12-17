@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../../models/user_settings.dart';
 import '../../../services/reminder_calculator.dart';
 import '../../../services/storage_service.dart';
@@ -127,6 +129,11 @@ class _WorkshopShellState extends State<WorkshopShell>
     if (_onServer) {
       // Changes recorded offline go first, so the records include them.
       await _outbox.flush(_workshopId, widget.remote);
+      // A profile edit that did not reach the server goes before the read,
+      // so the server's copy does not overwrite it.
+      if (await _profilePending()) {
+        if (await _pushProfile(workshop)) await _setProfilePending(false);
+      }
       _queuedCount = (await _outbox.read(_workshopId)).length;
       final data = await _fetchFromServer(localRules: rules);
       if (data != null) {
@@ -134,8 +141,12 @@ class _WorkshopShellState extends State<WorkshopShell>
         rules = data.rules;
         contacts = {...contacts, ...data.contacts};
         final settings = data.settings;
-        if (settings != null) {
-          workshop = _withCardSettings(workshop, settings);
+        if (settings != null || data.workshopRow != null) {
+          if (settings != null) {
+            workshop = _withCardSettings(workshop, settings);
+          }
+          workshop =
+              WorkshopRemoteData.applyProfileRow(workshop, data.workshopRow);
           await _workshopStorage.saveWorkshopProfile(workshop);
         }
       }
@@ -166,6 +177,7 @@ class _WorkshopShellState extends State<WorkshopShell>
           contacts: data.contacts,
           rules: uploaded,
           settings: data.settings,
+          workshopRow: data.workshopRow,
         );
       }
       await _workshopStorage.saveServiceRecords(_workshopId, data.records);
@@ -267,13 +279,68 @@ class _WorkshopShellState extends State<WorkshopShell>
     );
   }
 
+  String get _profilePendingKey => 'oil_workshop_profile_pending_$_workshopId';
+
+  Future<bool> _profilePending() async =>
+      (await SharedPreferences.getInstance()).getBool(_profilePendingKey) ??
+      false;
+
+  Future<void> _setProfilePending(bool pending) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (pending) {
+      await prefs.setBool(_profilePendingKey, true);
+    } else {
+      await prefs.remove(_profilePendingKey);
+    }
+  }
+
+  /// Sends the profile (and a new logo) to the server; false when it failed.
+  /// [previous] is the profile before this edit; null re-sends the logo if
+  /// it never reached Storage.
+  Future<bool> _pushProfile(
+    WorkshopProfile profile, {
+    WorkshopProfile? previous,
+  }) async {
+    try {
+      var toSave = profile;
+      final logoChanged = profile.logoBase64.isNotEmpty &&
+          (profile.logoUrl.isEmpty ||
+              previous == null ||
+              previous.logoBase64 != profile.logoBase64);
+      if (logoChanged) {
+        final url = await widget.remote.uploadLogo(
+          _workshopId,
+          base64Decode(profile.logoBase64),
+        );
+        toSave = profile.copyWith(logoUrl: url);
+        if (mounted) setState(() => _workshop = toSave);
+        await _workshopStorage.saveWorkshopProfile(toSave);
+      }
+      await widget.remote.saveProfile(toSave);
+      return true;
+    } catch (e) {
+      debugPrint('WorkshopShell: profile not saved on the server: $e');
+      return false;
+    }
+  }
+
   Future<void> _updateWorkshopProfile(WorkshopProfile updated) async {
+    final previous = _workshop;
+    // A removed logo is removed for customers too.
+    if (updated.logoBase64.isEmpty) updated = updated.copyWith(logoUrl: '');
     setState(() => _workshop = updated);
     await _workshopStorage.saveWorkshopProfile(updated);
+    var reachedServer = true;
+    if (_onServer) {
+      reachedServer = await _pushProfile(updated, previous: previous);
+      await _setProfilePending(!reachedServer);
+    }
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('تم حفظ بيانات الورشة'),
+      SnackBar(
+        content: Text(reachedServer
+            ? 'تم حفظ بيانات الورشة'
+            : 'حُفظت بيانات الورشة على هذا الجهاز. ستُرسل لزبائنك عند عودة الاتصال.'),
         behavior: SnackBarBehavior.floating,
       ),
     );

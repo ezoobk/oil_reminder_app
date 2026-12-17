@@ -57,10 +57,42 @@ class WorkshopRemoteData {
     required this.contacts,
     required this.rules,
     this.settings,
+    this.workshopRow,
   });
 
   /// Null when the server has no card settings yet (0009 not run).
   final LoyaltyCardSettings? settings;
+
+  /// The workshop's own row (name, phone, hours…), or null if unreadable.
+  final Map<String, dynamic>? workshopRow;
+
+  /// [local] with what the server holds for the profile; the server wins.
+  static WorkshopProfile applyProfileRow(
+    WorkshopProfile local,
+    Map<String, dynamic>? row,
+  ) {
+    if (row == null) return local;
+    String text(String key, String fallback) =>
+        row.containsKey(key) ? (row[key] as String? ?? '') : fallback;
+    final lat = (row['latitude'] as num?)?.toDouble();
+    final lng = (row['longitude'] as num?)?.toDouble();
+    return local.copyWith(
+      shopName: text('shop_name', local.shopName).trim().isEmpty
+          ? local.shopName
+          : text('shop_name', local.shopName),
+      phoneNumber: text('phone', local.phoneNumber),
+      city: text('city', local.city),
+      address: text('address', local.address),
+      googleMapsUrl: text('maps_url', local.googleMapsUrl),
+      latitude: lat,
+      clearLatitude: row.containsKey('latitude') && lat == null,
+      longitude: lng,
+      clearLongitude: row.containsKey('longitude') && lng == null,
+      workingHours: text('working_hours', local.workingHours),
+      description: text('description', local.description),
+      logoUrl: text('logo_url', local.logoUrl),
+    );
+  }
 
   final List<WorkshopServiceRecord> records;
 
@@ -94,6 +126,12 @@ abstract class WorkshopRemote {
 
   /// Saves the card's rules on the workshop row; owner only.
   Future<void> saveCardSettings(LoyaltyCardSettings settings);
+
+  /// Saves the profile customers see (name, phone, address, hours…).
+  Future<void> saveProfile(WorkshopProfile profile);
+
+  /// Uploads the logo to Storage and stores its address; returns it.
+  Future<String> uploadLogo(String workshopId, Uint8List jpegBytes);
 
   /// Makes the server's rules equal to [rules]; returns them with server ids.
   Future<List<LoyaltyRule>> saveRules(
@@ -216,27 +254,105 @@ class SupabaseWorkshopRemote implements WorkshopRemote {
         workshopId,
         logs,
         rules,
-        settingsRow: await _settingsRow(workshopId),
+        settingsRow: await _workshopRow(workshopId),
       );
     } on PostgrestException catch (e) {
       throw _rejected(e);
     }
   }
 
-  Future<Map<String, dynamic>?> _settingsRow(String workshopId) async {
+  static const _baseColumns =
+      'shop_name, phone, city, address, maps_url, latitude, longitude';
+
+  /// The workshop row; drops columns of migrations not run yet (0009, 0010).
+  Future<Map<String, dynamic>?> _workshopRow(String workshopId) async {
+    for (final columns in [
+      '$_baseColumns, working_hours, description, logo_url, '
+          'loyalty_scope, loyalty_counts, loyalty_expiry_months',
+      '$_baseColumns, loyalty_scope, loyalty_counts, loyalty_expiry_months',
+      _baseColumns,
+    ]) {
+      try {
+        return await _client
+            .from('workshops')
+            .select(columns)
+            .eq('id', workshopId)
+            .maybeSingle()
+            .timeout(_timeout);
+      } on PostgrestException catch (e) {
+        debugPrint('WorkshopRemote: workshop row without some columns: '
+            '${e.message}');
+      }
+    }
+    return null;
+  }
+
+  @override
+  Future<void> saveProfile(WorkshopProfile p) async {
+    final row = profileRow(p);
     try {
-      return await _client
+      await _client
           .from('workshops')
-          .select('loyalty_scope, loyalty_counts, loyalty_expiry_months')
-          .eq('id', workshopId)
-          .maybeSingle()
+          .update(row)
+          .eq('id', p.id)
           .timeout(_timeout);
     } on PostgrestException catch (e) {
-      // Columns missing: migration 0009 not run yet.
-      debugPrint(
-          'WorkshopRemote: no card settings on the server: ${e.message}');
-      return null;
+      // Before 0010 the hours and description have no column yet.
+      if (e.message.contains('working_hours') ||
+          e.message.contains('description') ||
+          e.message.contains('logo_url')) {
+        await _client
+            .from('workshops')
+            .update(row
+              ..remove('working_hours')
+              ..remove('description')
+              ..remove('logo_url'))
+            .eq('id', p.id)
+            .timeout(_timeout);
+        return;
+      }
+      throw _rejected(e);
     }
+  }
+
+  @visibleForTesting
+  static Map<String, dynamic> profileRow(WorkshopProfile p) => {
+        'shop_name': p.shopName.trim(),
+        'phone': p.phoneNumber.trim(),
+        'city': p.city.trim(),
+        'address': p.address.trim(),
+        'maps_url': p.googleMapsUrl.trim(),
+        'latitude': p.latitude,
+        'longitude': p.longitude,
+        'working_hours': p.workingHours.trim(),
+        'description': p.description.trim(),
+        'logo_url': p.logoUrl.trim(),
+      };
+
+  @override
+  Future<String> uploadLogo(String workshopId, Uint8List jpegBytes) async {
+    // A new name each time, so phones do not keep showing a cached old logo.
+    final path =
+        '$workshopId/logo-${DateTime.now().millisecondsSinceEpoch}.jpg';
+    final bucket = _client.storage.from('workshop-logos');
+    await bucket
+        .uploadBinary(
+          path,
+          jpegBytes,
+          fileOptions: const FileOptions(contentType: 'image/jpeg'),
+        )
+        .timeout(_timeout);
+    final url = bucket.getPublicUrl(path);
+    try {
+      await _client
+          .from('workshops')
+          .update({'logo_url': url})
+          .eq('id', workshopId)
+          .timeout(_timeout);
+    } on PostgrestException catch (e) {
+      throw _rejected(e);
+    }
+    return url;
   }
 
   @visibleForTesting
@@ -336,6 +452,7 @@ class SupabaseWorkshopRemote implements WorkshopRemote {
       contacts: contacts,
       rules: [for (final r in ruleRows) ruleFromRow(r)],
       settings: settingsFromRow(settingsRow),
+      workshopRow: settingsRow,
     );
   }
 

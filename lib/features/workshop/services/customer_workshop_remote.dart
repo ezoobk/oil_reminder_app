@@ -74,18 +74,30 @@ class SupabaseCustomerWorkshopRemote implements CustomerWorkshopRemote {
 
   @override
   Future<List<ServerWorkshopLink>> fetchLinks() async {
-    final links = await _client
-        .from('workshop_links')
-        .select(
-          'id, vehicle_id, status, created_at, '
-          'workshops(id, shop_name, phone, city, address, maps_url, latitude, '
-          'longitude, created_at, loyalty_rules(*))',
-        )
-        .inFilter('status', ['active', 'pending'])
-        .order('created_at', ascending: true)
-        .timeout(_timeout);
+    List<Map<String, dynamic>> links;
+    try {
+      links = await _linkRows(withProfile: true);
+    } on PostgrestException catch (e) {
+      // Before 0010 the hours, description and logo have no column yet.
+      debugPrint('CustomerWorkshopRemote: links without profile: ${e.message}');
+      links = await _linkRows(withProfile: false);
+    }
     return parseLinks(links, await _visitRows());
   }
+
+  Future<List<Map<String, dynamic>>> _linkRows({required bool withProfile}) =>
+      _client
+          .from('workshop_links')
+          .select(
+            'id, vehicle_id, status, created_at, '
+            'workshops(id, shop_name, phone, city, address, maps_url, latitude, '
+            'longitude, created_at, '
+            '${withProfile ? 'working_hours, description, logo_url, ' : ''}'
+            'loyalty_rules(*))',
+          )
+          .inFilter('status', ['active', 'pending'])
+          .order('created_at', ascending: true)
+          .timeout(_timeout);
 
   /// One row per counted visit, as [parseLinks] reads them. The server's
   /// `my_loyalty_cards` applies the workshop's card rules (what counts, when
@@ -143,6 +155,9 @@ class SupabaseCustomerWorkshopRemote implements CustomerWorkshopRemote {
               googleMapsUrl: w['maps_url'] as String? ?? '',
               latitude: (w['latitude'] as num?)?.toDouble(),
               longitude: (w['longitude'] as num?)?.toDouble(),
+              workingHours: w['working_hours'] as String? ?? '',
+              description: w['description'] as String? ?? '',
+              logoUrl: w['logo_url'] as String? ?? '',
               createdAt: DateTime.tryParse(w['created_at'] as String? ?? '') ??
                   DateTime.now(),
             ),

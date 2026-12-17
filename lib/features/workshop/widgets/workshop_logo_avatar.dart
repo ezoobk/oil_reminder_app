@@ -37,6 +37,16 @@ class WorkshopLogoAvatar extends StatelessWidget {
       );
     }
 
+    final url = workshop.logoUrl.trim();
+    if (url.startsWith('https://')) {
+      return CircleAvatar(
+        radius: radius,
+        backgroundColor: colorScheme.surfaceContainerHighest,
+        backgroundImage: NetworkImage(url),
+        onBackgroundImageError: (_, __) {},
+      );
+    }
+
     // No logo: the shop's initial in gold on petrol, as in the identity file.
     return Container(
       width: radius * 2,

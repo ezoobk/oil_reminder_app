@@ -88,6 +88,7 @@ class WorkshopProfile {
     this.latitude,
     this.longitude,
     this.logoBase64 = '',
+    this.logoUrl = '',
     this.loyaltyTrackingScope = LoyaltyTrackingScope.perCar,
     this.loyaltyAnyService = false,
     this.loyaltyExpiryMonths,
@@ -107,6 +108,9 @@ class WorkshopProfile {
   final double? latitude;
   final double? longitude;
   final String logoBase64;
+
+  /// Public address of the logo in Supabase Storage (0010); '' if none.
+  final String logoUrl;
   final LoyaltyTrackingScope loyaltyTrackingScope;
 
   /// True: any service is a loyalty visit; false: oil changes only.
@@ -228,6 +232,7 @@ class WorkshopProfile {
     bool clearLongitude = false,
     String? logoBase64,
     bool clearLogo = false,
+    String? logoUrl,
     LoyaltyTrackingScope? loyaltyTrackingScope,
     bool? loyaltyAnyService,
     int? loyaltyExpiryMonths,
@@ -248,6 +253,7 @@ class WorkshopProfile {
       latitude: clearLatitude ? null : (latitude ?? this.latitude),
       longitude: clearLongitude ? null : (longitude ?? this.longitude),
       logoBase64: clearLogo ? '' : (logoBase64 ?? this.logoBase64),
+      logoUrl: clearLogo ? '' : (logoUrl ?? this.logoUrl),
       loyaltyTrackingScope: loyaltyTrackingScope ?? this.loyaltyTrackingScope,
       loyaltyAnyService: loyaltyAnyService ?? this.loyaltyAnyService,
       loyaltyExpiryMonths: clearLoyaltyExpiry
@@ -271,6 +277,7 @@ class WorkshopProfile {
         'latitude': latitude,
         'longitude': longitude,
         'logoBase64': logoBase64,
+        'logoUrl': logoUrl,
         'loyaltyTrackingScope': loyaltyTrackingScope.name,
         'loyaltyAnyService': loyaltyAnyService,
         'loyaltyExpiryMonths': loyaltyExpiryMonths,
@@ -296,6 +303,7 @@ class WorkshopProfile {
       latitude: (json['latitude'] as num?)?.toDouble(),
       longitude: (json['longitude'] as num?)?.toDouble(),
       logoBase64: (json['logoBase64'] as String?) ?? '',
+      logoUrl: (json['logoUrl'] as String?) ?? '',
       loyaltyTrackingScope: LoyaltyTrackingScope.fromName(
         json['loyaltyTrackingScope'] as String?,
       ),

@@ -252,4 +252,20 @@ void main() {
       hasLength(2),
     );
   }, skip: skip);
+
+  test('a profile edit reaches the customer\'s «ورشتي»', () async {
+    var links = await customer.fetchLinks();
+    final ws2 = links.single.workshop;
+    await remote2.saveProfile(ws2.copyWith(
+      phoneNumber: '0921111111',
+      workingHours: 'يومياً 9 ص - 9 م',
+      description: 'زيوت أصلية',
+    ));
+    links = await customer.fetchLinks();
+    expect(links.single.workshop.phoneNumber, '0921111111');
+    expect(links.single.workshop.workingHours, 'يومياً 9 ص - 9 م');
+    final data = await remote2.fetch(ws2.id);
+    final mine = WorkshopRemoteData.applyProfileRow(ws2, data.workshopRow);
+    expect(mine.description, 'زيوت أصلية');
+  }, skip: skip);
 }

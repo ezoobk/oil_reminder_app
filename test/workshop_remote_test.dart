@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -24,6 +25,16 @@ class _FakeRemote implements WorkshopRemote {
   @override
   Future<void> saveCardSettings(LoyaltyCardSettings settings) async =>
       savedSettings.add(settings);
+
+  final savedProfiles = <WorkshopProfile>[];
+
+  @override
+  Future<void> saveProfile(WorkshopProfile profile) async =>
+      savedProfiles.add(profile);
+
+  @override
+  Future<String> uploadLogo(String workshopId, Uint8List jpegBytes) async =>
+      'https://example.test/$workshopId/logo.jpg';
   final List<Object> answers = [];
 
   @override
@@ -402,6 +413,52 @@ void main() {
       );
       expect(QueuedChange.fromJson(c.toJson()).kind,
           WorkshopServiceKind.maintenance);
+    });
+  });
+
+  group('workshop profile on the server', () {
+    final local = WorkshopProfile(
+      id: _wsId,
+      shopName: 'ورشة أ',
+      phoneNumber: '091',
+      workingHours: 'قديم',
+      logoBase64: 'abc',
+      createdAt: DateTime(2026),
+    );
+
+    test('the server copy wins and keeps the logo on the device', () {
+      final p = WorkshopRemoteData.applyProfileRow(local, {
+        'shop_name': 'ورشة أ',
+        'phone': '0921111111',
+        'city': 'طرابلس',
+        'address': 'شارع عمر المختار',
+        'maps_url': '',
+        'latitude': null,
+        'longitude': null,
+        'working_hours': 'يومياً 9 ص - 9 م',
+        'description': 'زيوت أصلية',
+        'logo_url': 'https://example.test/logo.jpg',
+      });
+      expect(p.phoneNumber, '0921111111');
+      expect(p.workingHours, 'يومياً 9 ص - 9 م');
+      expect(p.logoUrl, 'https://example.test/logo.jpg');
+      expect(p.logoBase64, 'abc');
+    });
+
+    test('columns the server does not have yet leave the device copy', () {
+      final p = WorkshopRemoteData.applyProfileRow(
+          local, {'shop_name': 'ورشة أ', 'phone': '092'});
+      expect(p.phoneNumber, '092');
+      expect(p.workingHours, 'قديم');
+      expect(WorkshopRemoteData.applyProfileRow(local, null), same(local));
+    });
+
+    test('the row sent holds what customers see, not the status', () {
+      final row = SupabaseWorkshopRemote.profileRow(
+          local.copyWith(description: '  زيوت  '));
+      expect(row['description'], 'زيوت');
+      expect(row.containsKey('status'), isFalse);
+      expect(row.containsKey('logo_base64'), isFalse);
     });
   });
 
