@@ -7,6 +7,8 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../models/user_settings.dart';
+import '../../../services/reminder_calculator.dart';
+import '../../../widgets/change_password_dialog.dart';
 import '../models/workshop_models.dart';
 import '../services/workshop_storage_service.dart';
 import '../widgets/workshop_logo_avatar.dart';
@@ -24,6 +26,8 @@ class WorkshopProfileScreen extends StatefulWidget {
     required this.onThemePreferenceChanged,
     required this.onLogout,
     this.rules = const [],
+    this.onServer = false,
+    this.subscription,
   });
 
   final WorkshopProfile workshop;
@@ -38,6 +42,12 @@ class WorkshopProfileScreen extends StatefulWidget {
 
   /// For the poster's loyalty offer.
   final List<LoyaltyRule> rules;
+
+  /// Signed in on the server: shows the subscription and password rows.
+  final bool onServer;
+
+  /// The admin-recorded subscription; null when none (or not read).
+  final ShopSubscription? subscription;
 
   @override
   State<WorkshopProfileScreen> createState() => _WorkshopProfileScreenState();
@@ -646,6 +656,37 @@ class _WorkshopProfileScreenState extends State<WorkshopProfileScreen> {
                 ),
               ),
             ]),
+            if (widget.onServer)
+              section(children: [
+                ..._subscriptionRows(row, divider),
+                divider,
+                InkWell(
+                  onTap: () => showChangePasswordDialog(
+                    context,
+                    username: widget.currentAccount.username,
+                  ),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 48),
+                    child: Row(
+                      children: [
+                        Text(
+                          'كلمة المرور',
+                          style: TextStyle(fontSize: 13, color: muted),
+                        ),
+                        const Spacer(),
+                        Text(
+                          'تغيير',
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: colorScheme.primary,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ]),
             if (FeatureFlags.enableStaffAccounts) _buildStaffSection(context),
             section(children: [
               Padding(
@@ -695,6 +736,83 @@ class _WorkshopProfileScreenState extends State<WorkshopProfileScreen> {
         ),
       ),
     );
+  }
+
+  List<Widget> _subscriptionRows(
+    Widget Function(String, String, {TextDirection? dir}) row,
+    Widget divider,
+  ) {
+    final sub = widget.subscription;
+    if (sub == null) {
+      return [row('الاشتراك', 'لم يُسجَّل بعد. تواصل مع إدارة عدّاد')];
+    }
+    final status = sub.status();
+    final (Color bg, Color fg) = switch (status) {
+      ShopSubscriptionStatus.active => (
+          AddadColors.statusGoodBg,
+          AddadColors.statusGood
+        ),
+      ShopSubscriptionStatus.endingSoon => (
+          AddadColors.statusSoonBg,
+          AddadColors.statusSoonText
+        ),
+      _ => (AddadColors.statusLateBg, AddadColors.statusLate),
+    };
+    final left = sub.daysLeft();
+    final ends = ReminderCalculator.formatArabicDate(sub.expiresOn);
+    return [
+      ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48),
+        child: Row(
+          children: [
+            Text(
+              'الاشتراك',
+              style: TextStyle(
+                fontSize: 13,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const Spacer(),
+            Flexible(
+              child: Text(
+                sub.planName,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 14),
+              ),
+            ),
+            const SizedBox(width: 6),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              decoration: BoxDecoration(
+                color: bg,
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Text(
+                status.arabicLabel,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: fg,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+      divider,
+      row(
+        left < 0 ? 'انتهى في' : 'ينتهي في',
+        left >= 0 && left <= 30
+            ? '$ends (${switch (left) {
+                0 => 'اليوم',
+                1 => 'غداً',
+                2 => 'بعد يومين',
+                <= 10 => 'بعد $left أيام',
+                _ => 'بعد $left يوماً',
+              }})'
+            : ends,
+      ),
+    ];
   }
 
   Widget _buildStaffSection(BuildContext context) {

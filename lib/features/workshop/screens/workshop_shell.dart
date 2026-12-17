@@ -54,6 +54,7 @@ class _WorkshopShellState extends State<WorkshopShell>
   List<LoyaltyRule> _rules = [];
   List<WorkshopServiceRecord> _records = [];
   List<UserAccount> _staffAccounts = [];
+  ShopSubscription? _subscription;
   Map<String, CustomerContact> _contacts = const {};
   CustomersTab _customersTab = CustomersTab.due;
   bool _loading = true;
@@ -135,6 +136,11 @@ class _WorkshopShellState extends State<WorkshopShell>
         if (await _pushProfile(workshop)) await _setProfilePending(false);
       }
       _queuedCount = (await _outbox.read(_workshopId)).length;
+      try {
+        _subscription = await widget.remote.fetchSubscription(_workshopId);
+      } catch (e) {
+        debugPrint('WorkshopShell: subscription not read: $e');
+      }
       final data = await _fetchFromServer(localRules: rules);
       if (data != null) {
         records = data.records;
@@ -502,6 +508,8 @@ class _WorkshopShellState extends State<WorkshopShell>
             onThemePreferenceChanged: _updateThemePreference,
             onLogout: _handleLogout,
             rules: _rules,
+            onServer: _onServer,
+            subscription: _subscription,
           ),
         ],
       ),

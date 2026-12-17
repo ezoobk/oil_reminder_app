@@ -7,6 +7,9 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:oil_reminder_app/features/admin/models/admin_models.dart';
 import 'package:oil_reminder_app/features/admin/repositories/supabase_admin_repository.dart';
+import 'package:oil_reminder_app/features/workshop/models/workshop_models.dart'
+    show ShopSubscriptionStatus;
+import 'package:oil_reminder_app/features/workshop/services/workshop_remote.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 void main() {
@@ -105,6 +108,16 @@ void main() {
     expect(after.profile.isCertified, isTrue);
     expect(after.subscription?.id, sub.id);
     expect(await repo.loadWorkshopSubscriptions(), hasLength(1));
+
+    // Workshop B reads the same subscription for its «الورشة» tab.
+    final ws2Token = env['ADDAD_WS2_TOKEN'];
+    if (ws2Token != null) {
+      final mine = await SupabaseWorkshopRemote(
+        client: SupabaseClient(url!, 'anon', accessToken: () async => ws2Token),
+      ).fetchSubscription(b.profile.id);
+      expect(mine?.planName, 'ثلاثة أشهر');
+      expect(mine?.status(), ShopSubscriptionStatus.active);
+    }
   }, skip: skip);
 
   test('overview shows the pilot metrics', () async {

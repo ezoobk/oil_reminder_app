@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../services/remote_auth_service.dart';
+import '../widgets/change_password_dialog.dart';
 import '../config/app_info.dart';
 import '../theme/addad_theme.dart';
 import '../models/user_settings.dart';
@@ -381,6 +383,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ],
               ),
             ),
+            // Accounts on the server only; local demo accounts have no password
+            // to change here.
+            if (RemoteAuthService.instance.hasSession) ...[
+              const SizedBox(height: 14),
+              section(
+                child: row(
+                  title: 'كلمة المرور',
+                  subtitle: 'لحسابك على عدّاد',
+                  onTap: () => showChangePasswordDialog(
+                    context,
+                    username: widget.username,
+                  ),
+                  trailing: Icon(
+                    Icons.chevron_left,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ],
             if (widget.onLogout != null) ...[
               const SizedBox(height: 14),
               OutlinedButton.icon(

@@ -974,3 +974,61 @@ class CertifiedWorkshopItem {
     );
   }
 }
+
+/// The workshop's current subscription, as the admin recorded it (0006).
+class ShopSubscription {
+  const ShopSubscription({
+    required this.planName,
+    required this.startsOn,
+    required this.expiresOn,
+    this.isSuspended = false,
+  });
+
+  final String planName;
+  final DateTime startsOn;
+  final DateTime expiresOn;
+  final bool isSuspended;
+
+  /// Days left including today; negative once it has ended.
+  int daysLeft({DateTime? now}) {
+    final t = now ?? DateTime.now();
+    final today = DateTime(t.year, t.month, t.day);
+    final end = DateTime(expiresOn.year, expiresOn.month, expiresOn.day);
+    return end.difference(today).inDays;
+  }
+
+  ShopSubscriptionStatus status({DateTime? now}) {
+    if (isSuspended) return ShopSubscriptionStatus.suspended;
+    final left = daysLeft(now: now);
+    if (left < 0) return ShopSubscriptionStatus.expired;
+    if (left <= 14) return ShopSubscriptionStatus.endingSoon;
+    return ShopSubscriptionStatus.active;
+  }
+
+  static ShopSubscription? fromRow(Map<String, dynamic>? row) {
+    if (row == null) return null;
+    final starts = DateTime.tryParse(row['starts_on'] as String? ?? '');
+    final ends = DateTime.tryParse(row['expires_on'] as String? ?? '');
+    if (starts == null || ends == null) return null;
+    return ShopSubscription(
+      planName: row['plan_name'] as String? ?? '',
+      startsOn: starts,
+      expiresOn: ends,
+      isSuspended: row['is_suspended'] == true,
+    );
+  }
+}
+
+enum ShopSubscriptionStatus {
+  active,
+  endingSoon,
+  expired,
+  suspended;
+
+  String get arabicLabel => switch (this) {
+        ShopSubscriptionStatus.active => 'نشط',
+        ShopSubscriptionStatus.endingSoon => 'ينتهي قريباً',
+        ShopSubscriptionStatus.expired => 'منتهٍ',
+        ShopSubscriptionStatus.suspended => 'موقوف',
+      };
+}

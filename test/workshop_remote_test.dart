@@ -32,6 +32,12 @@ class _FakeRemote implements WorkshopRemote {
   Future<void> saveProfile(WorkshopProfile profile) async =>
       savedProfiles.add(profile);
 
+  ShopSubscription? subscription;
+
+  @override
+  Future<ShopSubscription?> fetchSubscription(String workshopId) async =>
+      subscription;
+
   @override
   Future<String> uploadLogo(String workshopId, Uint8List jpegBytes) async =>
       'https://example.test/$workshopId/logo.jpg';

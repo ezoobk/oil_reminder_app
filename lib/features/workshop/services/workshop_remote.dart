@@ -133,6 +133,9 @@ abstract class WorkshopRemote {
   /// Uploads the logo to Storage and stores its address; returns it.
   Future<String> uploadLogo(String workshopId, Uint8List jpegBytes);
 
+  /// The subscription that ends last, or null if the admin recorded none.
+  Future<ShopSubscription?> fetchSubscription(String workshopId);
+
   /// Makes the server's rules equal to [rules]; returns them with server ids.
   Future<List<LoyaltyRule>> saveRules(
       String workshopId, List<LoyaltyRule> rules);
@@ -328,6 +331,23 @@ class SupabaseWorkshopRemote implements WorkshopRemote {
         'description': p.description.trim(),
         'logo_url': p.logoUrl.trim(),
       };
+
+  @override
+  Future<ShopSubscription?> fetchSubscription(String workshopId) async {
+    try {
+      final row = await _client
+          .from('subscriptions')
+          .select('plan_name, starts_on, expires_on, is_suspended')
+          .eq('workshop_id', workshopId)
+          .order('expires_on', ascending: false)
+          .limit(1)
+          .maybeSingle()
+          .timeout(_timeout);
+      return ShopSubscription.fromRow(row);
+    } on PostgrestException catch (e) {
+      throw _rejected(e);
+    }
+  }
 
   @override
   Future<String> uploadLogo(String workshopId, Uint8List jpegBytes) async {
