@@ -7,6 +7,12 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// Server notifications need the Firebase file. Without it the app builds
+// and runs as before, with local reminders only.
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
 val keystoreProperties = Properties()
 val keystorePropertiesFile = rootProject.file("key.properties")
 val hasValidReleaseKeystore = if (keystorePropertiesFile.exists()) {

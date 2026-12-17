@@ -283,7 +283,6 @@ class SupabaseWorkshopRemote implements WorkshopRemote {
     LoyaltyRewardType.freeGift: 'free_gift',
   };
 
-  @visibleForTesting
   static LoyaltyRule ruleFromRow(Map<String, dynamic> r) => LoyaltyRule(
         id: r['id'] as String,
         workshopId: r['workshop_id'] as String,
