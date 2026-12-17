@@ -9,6 +9,7 @@ import '../../../theme/addad_theme.dart';
 import '../../../widgets/oil_combo_field.dart';
 import '../models/workshop_models.dart';
 import '../services/loyalty_engine.dart';
+import '../services/workshop_outbox.dart';
 import '../services/workshop_remote.dart';
 import '../services/workshop_storage_service.dart';
 
@@ -22,6 +23,7 @@ class QrScanServiceScreen extends StatefulWidget {
     required this.storage,
     this.initialQrData,
     this.remote,
+    this.outbox,
   });
 
   final WorkshopProfile workshop;
@@ -34,6 +36,9 @@ class QrScanServiceScreen extends StatefulWidget {
   /// When set and enabled, the change is recorded on the server, which
   /// counts the visit and the reward.
   final WorkshopRemote? remote;
+
+  /// With a queue, a change that cannot reach the server waits on the device.
+  final WorkshopOutbox? outbox;
 
   @override
   State<QrScanServiceScreen> createState() => _QrScanServiceScreenState();
@@ -294,8 +299,46 @@ class _QrScanServiceScreenState extends State<QrScanServiceScreen> {
     } on WorkshopRemoteRejected catch (e) {
       fail(e.arabicMessage);
     } catch (_) {
-      fail('لا اتصال بالخادم، فلم تُحفظ التغييرة. تأكد من الاتصال واضغط حفظ '
-          'مرة أخرى.');
+      final outbox = widget.outbox;
+      if (outbox == null) {
+        fail('لا اتصال بالخادم، فلم تُحفظ التغييرة. تأكد من الاتصال واضغط '
+            'حفظ مرة أخرى.');
+        return;
+      }
+      await outbox.add(
+        widget.workshop.id,
+        QueuedChange(
+          logId: _logId,
+          vehicleId: qr.carId,
+          carSummary: qr.displayCarName,
+          odometerKm: odometer,
+          performedOn: _servicedAt,
+          oilBrand: _oilBrand,
+          oilType: _oilType,
+          oilFilterChanged: _oilFilterChanged,
+          airFilterChanged: _airFilterChanged,
+          nextIntervalKm: _nextIntervalKm,
+          nextIntervalMonths: _nextIntervalMonths,
+          notes: _notesCtrl.text.trim(),
+          costLyd: price,
+        ),
+      );
+      if (!mounted) return;
+      Navigator.of(context).pop(RecordServiceResult(
+        record: WorkshopServiceRecord(
+          id: _logId,
+          workshopId: widget.workshop.id,
+          carId: qr.carId,
+          carCode: qr.code,
+          carSummary: qr.displayCarName,
+          servicedAt: _servicedAt,
+          odometerKm: odometer,
+          oilType: _oilType,
+          visitNumber: 0,
+        ),
+        syncedToLocalCustomerCar: false,
+        queued: true,
+      ));
     }
   }
 

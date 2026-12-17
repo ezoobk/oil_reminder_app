@@ -23,6 +23,7 @@ class RecordServiceResult {
     required this.record,
     required this.syncedToLocalCustomerCar,
     this.pendingApproval = false,
+    this.queued = false,
   });
 
   final WorkshopServiceRecord record;
@@ -31,6 +32,9 @@ class RecordServiceResult {
   /// The car belongs to another workshop: the change is saved in the
   /// customer's history, and the visit counts once the customer approves.
   final bool pendingApproval;
+
+  /// No connection: the change waits on the device and is sent later.
+  final bool queued;
 }
 
 class WorkshopStorageService {

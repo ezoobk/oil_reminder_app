@@ -1,4 +1,7 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../config/supabase_config.dart';
@@ -171,5 +174,68 @@ class SupabaseCustomerWorkshopRemote implements CustomerWorkshopRemote {
           .eq('author_id', authorId)
           .timeout(_timeout);
     }
+  }
+}
+
+/// Reviews written without a connection, sent at the next refresh.
+/// One per workshop: a newer review replaces a waiting one.
+class PendingReviews {
+  const PendingReviews();
+
+  static const _key = 'oil_pending_reviews_v1';
+
+  Future<Map<String, ({int rating, String comment})>> read() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_key);
+    if (raw == null || raw.isEmpty) return {};
+    return {
+      for (final e in (jsonDecode(raw) as Map).entries)
+        e.key as String: (
+          rating: ((e.value as Map)['rating'] as num).toInt(),
+          comment: (e.value as Map)['comment'] as String? ?? '',
+        ),
+    };
+  }
+
+  Future<void> _write(Map<String, ({int rating, String comment})> m) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+      _key,
+      jsonEncode({
+        for (final e in m.entries)
+          e.key: {'rating': e.value.rating, 'comment': e.value.comment},
+      }),
+    );
+  }
+
+  Future<void> add(String workshopId, int rating, String comment) async {
+    final m = await read();
+    m[workshopId] = (rating: rating, comment: comment);
+    await _write(m);
+  }
+
+  /// Sends what waits; keeps what still cannot be sent. Returns how many went.
+  Future<int> flush(CustomerWorkshopRemote remote) async {
+    final m = await read();
+    if (m.isEmpty) return 0;
+    var sent = 0;
+    for (final e in [...m.entries]) {
+      try {
+        await remote.submitReview(
+          workshopId: e.key,
+          rating: e.value.rating,
+          comment: e.value.comment,
+        );
+        m.remove(e.key);
+        sent++;
+      } on PostgrestException {
+        // Refused (for example, no visit to that workshop): do not retry.
+        m.remove(e.key);
+      } catch (_) {
+        break;
+      }
+    }
+    await _write(m);
+    return sent;
   }
 }

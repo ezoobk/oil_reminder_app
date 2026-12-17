@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import 'package:url_launcher/url_launcher.dart';
 
 import '../features/workshop/models/workshop_models.dart';
@@ -647,6 +648,7 @@ class _ReviewCardState extends State<_ReviewCard> {
   int _rating = 0;
   bool _sending = false;
   bool _sent = false;
+  bool _queued = false;
 
   @override
   void dispose() {
@@ -671,15 +673,21 @@ class _ReviewCardState extends State<_ReviewCard> {
           rating: _rating,
           comment: _comment.text.trim(),
         );
-      } catch (_) {
+      } on PostgrestException {
         if (!mounted) return;
         setState(() => _sending = false);
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('لم تُرسل الملاحظة. تأكد من الاتصال وحاول مرة أخرى.'),
-          ),
+          const SnackBar(content: Text('لم يقبل الخادم الملاحظة.')),
         );
         return;
+      } catch (_) {
+        // No connection: keep it on the phone and send it later.
+        await const PendingReviews().add(
+          widget.link.workshopId,
+          _rating,
+          _comment.text.trim(),
+        );
+        _queued = true;
       }
     }
     await widget.storage.submitWorkshopReview(
@@ -722,7 +730,9 @@ class _ReviewCardState extends State<_ReviewCard> {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  'وصلت ملاحظتك إلى ${widget.link.workshopName}. شكراً لك.',
+                  _queued
+                      ? 'حُفظت ملاحظتك على الهاتف، وستصل إلى ${widget.link.workshopName} عند عودة الاتصال.'
+                      : 'وصلت ملاحظتك إلى ${widget.link.workshopName}. شكراً لك.',
                   style: theme.textTheme.bodyMedium,
                 ),
               ),

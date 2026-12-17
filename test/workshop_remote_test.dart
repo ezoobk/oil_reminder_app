@@ -5,6 +5,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:oil_reminder_app/features/workshop/models/workshop_models.dart';
 import 'package:oil_reminder_app/features/workshop/screens/qr_scan_service_screen.dart';
+import 'package:oil_reminder_app/features/workshop/services/workshop_outbox.dart';
 import 'package:oil_reminder_app/features/workshop/services/workshop_remote.dart';
 import 'package:oil_reminder_app/features/workshop/services/workshop_storage_service.dart';
 import 'package:oil_reminder_app/models/user_settings.dart';
@@ -236,5 +237,50 @@ void main() {
     expect(remote.logIds.toSet(), hasLength(1));
     expect(result?.pendingApproval, isTrue);
     expect(result?.record.carId, _carId);
+  });
+
+  group('offline queue', () {
+    QueuedChange change(String id) => QueuedChange(
+          logId: id,
+          vehicleId: _carId,
+          carSummary: 'كورولا',
+          odometerKm: 1000,
+          performedOn: DateTime(2026, 12, 17),
+          oilBrand: '',
+          oilType: '5W-30',
+          oilFilterChanged: true,
+          airFilterChanged: false,
+          nextIntervalKm: 5000,
+          nextIntervalMonths: 6,
+        );
+
+    test('sends in order, stops when offline, drops a refused change',
+        () async {
+      const outbox = WorkshopOutbox();
+      await outbox.add(_wsId, change('a'));
+      await outbox.add(_wsId, change('a')); // same id: kept once
+      await outbox.add(_wsId, change('b'));
+      await outbox.add(_wsId, change('c'));
+      expect(await outbox.read(_wsId), hasLength(3));
+
+      // Still offline: nothing is lost.
+      final offline = _FakeRemote()..answers.add(Exception('offline'));
+      var r = await outbox.flush(_wsId, offline);
+      expect(r.sent, 0);
+      expect(r.remaining, 3);
+
+      final online = _FakeRemote()
+        ..answers.addAll([
+          const RemoteServiceResult(linkStatus: 'active', visitNumber: 1),
+          const WorkshopRemoteRejected('vehicle_not_found', 'x'),
+          const RemoteServiceResult(linkStatus: 'active', visitNumber: 2),
+        ]);
+      r = await outbox.flush(_wsId, online);
+      expect(online.logIds, ['a', 'b', 'c']);
+      expect(r.sent, 2);
+      expect(r.refused.single.$1.logId, 'b');
+      expect(r.remaining, 0);
+      expect(await outbox.read(_wsId), isEmpty);
+    });
   });
 }

@@ -100,6 +100,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     try {
       final links = await _workshopRemote.fetchLinks();
       if (mounted) setState(() => _serverLinks = links);
+      // The server is reachable: send reviews written offline.
+      await const PendingReviews().flush(_workshopRemote);
     } catch (e) {
       debugPrint('MainShell: workshop links not refreshed: $e');
     }

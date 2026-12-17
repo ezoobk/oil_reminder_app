@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../../../models/user_settings.dart';
 import '../../../services/reminder_calculator.dart';
 import '../../../services/storage_service.dart';
 import '../models/workshop_models.dart';
+import '../services/workshop_outbox.dart';
 import '../services/workshop_remote.dart';
 import '../services/workshop_storage_service.dart';
 import 'loyalty_rules_screen.dart';
@@ -34,7 +37,12 @@ class WorkshopShell extends StatefulWidget {
   State<WorkshopShell> createState() => _WorkshopShellState();
 }
 
-class _WorkshopShellState extends State<WorkshopShell> {
+class _WorkshopShellState extends State<WorkshopShell>
+    with WidgetsBindingObserver {
+  final WorkshopOutbox _outbox = const WorkshopOutbox();
+  Timer? _retryTimer;
+  int _queuedCount = 0;
+
   final StorageService _accountStorage = StorageService();
   late final WorkshopStorageService _workshopStorage =
       WorkshopStorageService(storage: _accountStorage);
@@ -56,7 +64,56 @@ class _WorkshopShellState extends State<WorkshopShell> {
   void initState() {
     super.initState();
     _account = widget.account;
+    WidgetsBinding.instance.addObserver(this);
     _loadWorkshopData();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _retryTimer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && !_loading) _flushOutbox();
+  }
+
+  /// Sends changes recorded offline. Retries every minute while any wait.
+  Future<void> _flushOutbox() async {
+    if (!_onServer) return;
+    _retryTimer?.cancel();
+    final result = await _outbox.flush(_workshopId, widget.remote);
+    if (!mounted) return;
+    setState(() => _queuedCount = result.remaining);
+    if (result.remaining > 0) {
+      _retryTimer = Timer(const Duration(seconds: 60), _flushOutbox);
+    }
+    for (final (change, error) in result.refused) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(
+            'لم تُقبل تغييرة ${change.carSummary}: ${error.arabicMessage}'),
+        behavior: SnackBarBehavior.floating,
+      ));
+    }
+    if (result.sent > 0 || result.refused.isNotEmpty) {
+      final data = await _fetchFromServer(localRules: _rules);
+      if (data != null && mounted) {
+        setState(() {
+          _records = data.records;
+          _contacts = {..._contacts, ...data.contacts};
+        });
+      }
+      if (mounted && result.sent > 0) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(result.sent == 1
+              ? 'أُرسلت تغييرة كانت بانتظار الاتصال.'
+              : 'أُرسلت ${result.sent} تغييرات كانت بانتظار الاتصال.'),
+          behavior: SnackBarBehavior.floating,
+        ));
+      }
+    }
   }
 
   bool get _onServer => widget.remote.isEnabledFor(_workshopId);
@@ -68,6 +125,9 @@ class _WorkshopShellState extends State<WorkshopShell> {
     final staff = await _workshopStorage.loadStaffAccounts(_workshopId);
     var contacts = await _loadCustomerContacts();
     if (_onServer) {
+      // Changes recorded offline go first, so the records include them.
+      await _outbox.flush(_workshopId, widget.remote);
+      _queuedCount = (await _outbox.read(_workshopId)).length;
       final data = await _fetchFromServer(localRules: rules);
       if (data != null) {
         records = data.records;
@@ -145,10 +205,25 @@ class _WorkshopShellState extends State<WorkshopShell> {
           storage: _workshopStorage,
           initialQrData: initialQrData,
           remote: widget.remote,
+          outbox: _outbox,
         ),
       ),
     );
-    if (result == null) return;
+    if (result == null || !mounted) return;
+    if (result.queued) {
+      setState(() => _queuedCount++);
+      _retryTimer?.cancel();
+      _retryTimer = Timer(const Duration(seconds: 60), _flushOutbox);
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text(
+          'لا اتصال الآن. حُفظت التغييرة على هذا الجهاز، وستُرسل تلقائياً عند '
+          'عودة الاتصال، ثم تُحتسب الزيارة والمكافأة.',
+        ),
+        behavior: SnackBarBehavior.floating,
+        duration: Duration(seconds: 6),
+      ));
+      return;
+    }
     var updatedRecords = await _workshopStorage.loadServiceRecords(
       _workshopId,
     );
@@ -255,6 +330,28 @@ class _WorkshopShellState extends State<WorkshopShell> {
     }
 
     return Scaffold(
+      persistentFooterButtons: _queuedCount > 0
+          ? [
+              Row(
+                children: [
+                  const Icon(Icons.cloud_upload_outlined, size: 18),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      _queuedCount == 1
+                          ? 'تغييرة واحدة محفوظة على الجهاز بانتظار الاتصال'
+                          : '$_queuedCount تغييرات محفوظة على الجهاز بانتظار الاتصال',
+                      style: const TextStyle(fontSize: 13),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: _flushOutbox,
+                    child: const Text('إرسال الآن'),
+                  ),
+                ],
+              ),
+            ]
+          : null,
       body: IndexedStack(
         index: _tabIndex,
         children: [
