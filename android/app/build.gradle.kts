@@ -20,7 +20,7 @@ val hasValidReleaseKeystore = if (keystorePropertiesFile.exists()) {
 }
 
 android {
-    namespace = "com.example.oil_reminder_app"
+    namespace = "ly.addad.app"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 

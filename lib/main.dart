@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'config/crash_reporting.dart';
 import 'config/supabase_config.dart';
 import 'features/workshop/screens/workshop_shell.dart';
 import 'models/user_settings.dart';
@@ -12,10 +13,12 @@ import 'services/storage_service.dart';
 import 'theme/addad_theme.dart';
 
 Future<void> main() async {
-  WidgetsFlutterBinding.ensureInitialized();
-  await _initSupabase();
-  await NotificationService.instance.initialize();
-  runApp(const OilReminderApp());
+  await CrashReporting.run(() async {
+    WidgetsFlutterBinding.ensureInitialized();
+    await _initSupabase();
+    await NotificationService.instance.initialize();
+    runApp(CrashReporting.wrap(const OilReminderApp()));
+  });
 }
 
 /// Connects to Supabase when SUPABASE_URL and SUPABASE_ANON_KEY are passed

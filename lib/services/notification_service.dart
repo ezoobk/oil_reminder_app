@@ -96,7 +96,6 @@ class NotificationService {
         if (notifGranted != null) {
           granted = notifGranted;
         }
-        await androidImpl.requestExactAlarmsPermission();
       }
 
       final iosImpl = _plugin.resolvePlatformSpecificImplementation<
@@ -355,28 +354,17 @@ class NotificationService {
       localDateTime.millisecondsSinceEpoch,
     );
 
-    try {
-      await _plugin.zonedSchedule(
-        id: id,
-        title: title,
-        body: body,
-        scheduledDate: scheduledDate,
-        notificationDetails: _notificationDetails,
-        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-        matchDateTimeComponents: matchDateTimeComponents,
-      );
-    } catch (e) {
-      debugPrint('Exact alarm fallback to inexact: $e');
-      await _plugin.zonedSchedule(
-        id: id,
-        title: title,
-        body: body,
-        scheduledDate: scheduledDate,
-        notificationDetails: _notificationDetails,
-        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-        matchDateTimeComponents: matchDateTimeComponents,
-      );
-    }
+    // Inexact on purpose: a reminder at 9:00 may arrive a few minutes late,
+    // and Google Play restricts exact alarms to alarm-clock apps.
+    await _plugin.zonedSchedule(
+      id: id,
+      title: title,
+      body: body,
+      scheduledDate: scheduledDate,
+      notificationDetails: _notificationDetails,
+      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      matchDateTimeComponents: matchDateTimeComponents,
+    );
   }
 
   Future<bool> showImmediateAlert({

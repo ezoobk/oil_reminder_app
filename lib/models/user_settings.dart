@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'oil_reminder_config.dart';
+import '../config/feature_flags.dart';
 
 enum AppThemePreference {
   system,
@@ -190,12 +191,17 @@ class UserAccount {
 
   static const String demoId = 'acc-demo';
   static const String demoUsername = 'demo';
-  static const String demoPassword = 'demo';
+
+  /// Demo passwords exist only in a demo/test build (ADDAD_DEMO); in a
+  /// release build the compiler drops the literal and demo login is impossible.
+  static const String demoPassword =
+      FeatureFlags.enableDemoShortcuts ? 'demo' : '';
   static const String _demoSalt = 'oil-reminder-demo-salt-v1';
 
   static const String demoWorkshopAccountId = 'acc-workshop-demo';
   static const String demoWorkshopUsername = 'workshop_demo';
-  static const String demoWorkshopPassword = 'demo';
+  static const String demoWorkshopPassword =
+      FeatureFlags.enableDemoShortcuts ? 'demo' : '';
   static const String demoWorkshopId = 'ws-demo-1';
   static const String _demoWorkshopSalt = 'oil-reminder-workshop-demo-salt-v1';
 
