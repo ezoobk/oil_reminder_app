@@ -105,7 +105,7 @@ void main() {
 
     await tester.tap(settingsTab);
     await tester.pumpAndSettle();
-    expect(find.text('حساب المستخدم'), findsOneWidget);
+    expect(find.text('تعديل بيانات الحساب'), findsOneWidget);
     expect(
       find.descendant(
         of: find.byType(SettingsScreen),
@@ -593,7 +593,7 @@ void main() {
     );
 
     // Customize user account.
-    await tester.tap(find.text('تخصيص بيانات الحساب'));
+    await tester.tap(find.text('تعديل بيانات الحساب'));
     await tester.pumpAndSettle();
 
     await tester.enterText(
