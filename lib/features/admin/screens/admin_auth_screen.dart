@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import '../repositories/supabase_admin_repository.dart';
+import '../../../widgets/addad_brand.dart';
+import '../../../theme/addad_theme.dart';
 import '../models/admin_models.dart';
 import '../repositories/admin_repository.dart';
 
@@ -63,17 +66,19 @@ class _AdminAuthScreenState extends State<AdminAuthScreen> {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final onServer = widget.repository is SupabaseAdminRepository;
     return Scaffold(
+      backgroundColor: AddadColors.petrol,
       body: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 460),
             child: Card(
-              elevation: 2,
+              elevation: 0,
+              color: AddadColors.surface,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(24),
-                side: BorderSide(color: colorScheme.outlineVariant),
+                borderRadius: BorderRadius.circular(28),
               ),
               child: Padding(
                 padding: const EdgeInsets.all(28),
@@ -85,12 +90,10 @@ class _AdminAuthScreenState extends State<AdminAuthScreen> {
                     children: [
                       Row(
                         children: [
-                          CircleAvatar(
-                            radius: 26,
-                            backgroundColor: colorScheme.primaryContainer,
-                            foregroundColor: colorScheme.onPrimaryContainer,
-                            child: const Icon(Icons.admin_panel_settings,
-                                size: 28),
+                          AddadLogo(
+                            size: 52,
+                            arcColor: colorScheme.primary,
+                            dropColor: AddadColors.gold,
                           ),
                           const SizedBox(width: 14),
                           Expanded(
@@ -98,14 +101,16 @@ class _AdminAuthScreenState extends State<AdminAuthScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'لوحة إدارة المنصة',
+                                  'عدّاد · لوحة الإدارة',
                                   style: Theme.of(context)
                                       .textTheme
                                       .headlineSmall
                                       ?.copyWith(fontWeight: FontWeight.bold),
                                 ),
                                 Text(
-                                  'بوابة المسؤول الأعلى — الوضع المحلي',
+                                  onServer
+                                      ? 'ادخل بحساب دوره «مسؤول».'
+                                      : 'الوضع المحلي ببيانات تجريبية',
                                   style: Theme.of(context)
                                       .textTheme
                                       .bodySmall
@@ -139,7 +144,6 @@ class _AdminAuthScreenState extends State<AdminAuthScreen> {
                         decoration: const InputDecoration(
                           labelText: 'اسم المستخدم الإداري',
                           prefixIcon: Icon(Icons.person_outline),
-                          border: OutlineInputBorder(),
                         ),
                         validator: (v) => (v == null || v.trim().isEmpty)
                             ? 'أدخل اسم المستخدم'

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../theme/addad_theme.dart';
 import '../../../services/reminder_calculator.dart';
 import '../models/admin_models.dart';
 import '../repositories/admin_repository.dart';
@@ -446,9 +447,10 @@ class _AdminSubscriptionsScreenState extends State<AdminSubscriptionsScreen> {
                       final sub = w.subscription;
                       final status = sub?.statusAt();
                       final statusColor = switch (status) {
-                        WorkshopSubscriptionStatus.active => Colors.green,
+                        WorkshopSubscriptionStatus.active =>
+                          AddadColors.statusGood,
                         WorkshopSubscriptionStatus.expiringSoon =>
-                          Colors.orange,
+                          AddadColors.statusSoon,
                         WorkshopSubscriptionStatus.expired => colorScheme.error,
                         WorkshopSubscriptionStatus.suspended => Colors.grey,
                         null => Colors.grey,

@@ -222,7 +222,8 @@ void main() {
       await tester.tap(find.text('دعم فني'));
       await tester.pumpAndSettle();
 
-      expect(find.byType(NavigationRail), findsOneWidget);
+      // The petrol sidebar from the design.
+      expect(find.text('لوحة الإدارة'), findsWidgets);
       expect(find.text('الاشتراكات والباقات'), findsOneWidget);
       expect(find.text('آخر الأخبار'), findsOneWidget);
       expect(find.text('الإدارة والتدقيق'), findsNothing);
