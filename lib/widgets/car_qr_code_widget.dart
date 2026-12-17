@@ -4,33 +4,6 @@ import 'package:qr_flutter/qr_flutter.dart';
 import '../models/oil_reminder_config.dart';
 import '../services/reminder_calculator.dart';
 
-class CarQrCodeIconButton extends StatelessWidget {
-  const CarQrCodeIconButton({
-    super.key,
-    required this.car,
-    required this.username,
-    this.iconSize = 22,
-  });
-
-  final OilReminderConfig car;
-  final String username;
-  final double iconSize;
-
-  @override
-  Widget build(BuildContext context) {
-    return IconButton(
-      tooltip: 'عرض رمز QR للسيارة',
-      iconSize: iconSize,
-      icon: const Icon(Icons.qr_code_2),
-      onPressed: () => showCarQrCodeDialog(
-        context,
-        car: car,
-        username: username,
-      ),
-    );
-  }
-}
-
 Future<void> showCarQrCodeDialog(
   BuildContext context, {
   required OilReminderConfig car,

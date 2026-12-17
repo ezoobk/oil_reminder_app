@@ -280,7 +280,12 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
 
   Future<void> _openEditCar(OilReminderConfig car) async {
     final edited = await Navigator.of(context).push<OilReminderConfig>(
-      MaterialPageRoute(builder: (_) => CarFormScreen(initialCar: car)),
+      MaterialPageRoute(
+        builder: (_) => CarFormScreen(
+          initialCar: car,
+          onDelete: () => _deleteCar(car),
+        ),
+      ),
     );
     if (edited == null) return;
 
@@ -413,7 +418,6 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
             username: _account.username,
             onAddCar: _openAddCar,
             onEditCar: _openEditCar,
-            onDeleteCar: _deleteCar,
             onOpenHistory: _openHistory,
             onAddCustomReminder: _openAddCustomReminder,
             onSelectCar: (index) {

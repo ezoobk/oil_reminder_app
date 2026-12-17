@@ -11,10 +11,14 @@ class CarFormScreen extends StatefulWidget {
     this.initialCar,
     this.defaultReminderHour = 9,
     this.defaultReminderMinute = 0,
+    this.onDelete,
   });
 
   /// When null, creates a new car; otherwise edits the existing car.
   final OilReminderConfig? initialCar;
+
+  /// Shown as «حذف السيارة» when editing. Called after the user confirms.
+  final VoidCallback? onDelete;
   final int defaultReminderHour;
   final int defaultReminderMinute;
 
@@ -253,6 +257,34 @@ class _CarFormScreenState extends State<CarFormScreen> {
     );
 
     Navigator.of(context).pop(result);
+  }
+
+  Future<void> _confirmDelete() async {
+    final car = widget.initialCar!;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('حذف السيارة'),
+        content: Text('هل تريد حذف «${car.carName}» وسجلها من التطبيق؟'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('إلغاء'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(context).colorScheme.error,
+              foregroundColor: Theme.of(context).colorScheme.onError,
+            ),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('حذف'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    Navigator.of(context).pop();
+    widget.onDelete!();
   }
 
   @override
@@ -656,6 +688,18 @@ class _CarFormScreenState extends State<CarFormScreen> {
                   minimumSize: const Size.fromHeight(52),
                 ),
               ),
+              if (_isEditing && widget.onDelete != null) ...[
+                const SizedBox(height: 8),
+                TextButton.icon(
+                  onPressed: _confirmDelete,
+                  style: TextButton.styleFrom(
+                    foregroundColor: Theme.of(context).colorScheme.error,
+                    minimumSize: const Size.fromHeight(48),
+                  ),
+                  icon: const Icon(Icons.delete_outline),
+                  label: const Text('حذف السيارة'),
+                ),
+              ],
               ],
             ),
           ),

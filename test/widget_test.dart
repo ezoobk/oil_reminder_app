@@ -76,7 +76,7 @@ void main() {
 
     await tester.tap(myCarsTab);
     await tester.pumpAndSettle();
-    expect(find.text('إضافة سيارة جديدة'), findsOneWidget);
+    expect(find.text('إضافة سيارة'), findsOneWidget);
 
     // History button is located in MyCarsScreen top-left AppBar actions (in RTL).
     final historyButton = find.descendant(
@@ -129,7 +129,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('إضافة سيارة جديدة'));
+    await tester.tap(find.text('إضافة سيارة'));
     await tester.pumpAndSettle();
 
     expect(find.text('إضافة سيارة جديدة'), findsOneWidget);
@@ -626,11 +626,11 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('إضافة منبه مخصص'), findsWidgets);
+    expect(find.byTooltip('إضافة منبه مخصص'), findsWidgets);
 
     // Add a mileage-only custom reminder from the first car card.
-    await tester.ensureVisible(find.text('إضافة منبه مخصص').first);
-    await tester.tap(find.text('إضافة منبه مخصص').first);
+    await tester.ensureVisible(find.byTooltip('إضافة منبه مخصص').first);
+    await tester.tap(find.byTooltip('إضافة منبه مخصص').first);
     await tester.pumpAndSettle();
 
     await tester.enterText(
@@ -661,8 +661,8 @@ void main() {
     await tester.pumpAndSettle();
 
     // Add a date-only custom reminder from the first car card.
-    await tester.ensureVisible(find.text('إضافة منبه مخصص').first);
-    await tester.tap(find.text('إضافة منبه مخصص').first);
+    await tester.ensureVisible(find.byTooltip('إضافة منبه مخصص').first);
+    await tester.tap(find.byTooltip('إضافة منبه مخصص').first);
     await tester.pumpAndSettle();
 
     await tester.enterText(
@@ -684,8 +684,8 @@ void main() {
     await tester.pumpAndSettle();
 
     // Add a combined (both) custom reminder from the first car card.
-    await tester.ensureVisible(find.text('إضافة منبه مخصص').first);
-    await tester.tap(find.text('إضافة منبه مخصص').first);
+    await tester.ensureVisible(find.byTooltip('إضافة منبه مخصص').first);
+    await tester.tap(find.byTooltip('إضافة منبه مخصص').first);
     await tester.pumpAndSettle();
 
     await tester.enterText(
@@ -894,7 +894,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(QrImageView), findsNothing);
-    expect(find.byType(CarQrCodeIconButton), findsWidgets);
+    expect(find.byTooltip('عرض رمز QR للسيارة'), findsWidgets);
   });
 
   testWidgets(

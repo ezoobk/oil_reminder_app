@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:oil_reminder_app/features/workshop/models/workshop_models.dart';
 import 'package:oil_reminder_app/features/workshop/services/workshop_storage_service.dart';
 import 'package:oil_reminder_app/models/oil_reminder_config.dart';
+import 'package:oil_reminder_app/screens/car_form_screen.dart';
 import 'package:oil_reminder_app/screens/dashboard_screen.dart';
 import 'package:oil_reminder_app/widgets/addad_brand.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -127,5 +128,42 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(find.byType(OdometerGauge), findsOneWidget);
+  });
+
+  testWidgets('a car is deleted from its edit form, after confirming',
+      (tester) async {
+    var deleted = 0;
+    await tester.pumpWidget(_app(Builder(
+      builder: (context) => Scaffold(
+        body: Center(
+          child: TextButton(
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+              builder: (_) => CarFormScreen(
+                initialCar: _car(),
+                onDelete: () => deleted++,
+              ),
+            )),
+            child: const Text('open'),
+          ),
+        ),
+      ),
+    )));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+
+    final delete = find.text('حذف السيارة');
+    await tester.ensureVisible(delete);
+    await tester.tap(delete);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('إلغاء'));
+    await tester.pumpAndSettle();
+    expect(deleted, 0);
+
+    await tester.tap(delete);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'حذف'));
+    await tester.pumpAndSettle();
+    expect(deleted, 1);
+    expect(find.byType(CarFormScreen), findsNothing);
   });
 }
