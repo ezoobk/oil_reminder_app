@@ -9,7 +9,6 @@ import 'package:oil_reminder_app/screens/history_screen.dart';
 import 'package:oil_reminder_app/screens/settings_screen.dart';
 import 'package:oil_reminder_app/services/reminder_calculator.dart';
 import 'package:oil_reminder_app/widgets/addad_brand.dart';
-import 'package:oil_reminder_app/widgets/car_qr_code_widget.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
