@@ -434,6 +434,10 @@ void main() {
       'kmhd84lf8pu123456',
     );
 
+    // Close the keyboard, or the focused field keeps scrolling back into view.
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+
     // Pick validity dates for التأمين, الفحص الفني, and دمغة الجول.
     for (final label in ['صلاحية التأمين', 'صلاحية الفحص الفني', 'صلاحية دمغة الجول']) {
       await tester.ensureVisible(find.text(label));

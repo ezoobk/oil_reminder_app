@@ -69,8 +69,9 @@ class _CarFormScreenState extends State<CarFormScreen> {
       model: c.model,
       manufactureYear: c.manufactureYear,
     );
-    final hasCustomCarName =
-        _isEditing && c.carName.trim().isNotEmpty && c.carName.trim() != autoName;
+    final hasCustomCarName = _isEditing &&
+        c.carName.trim().isNotEmpty &&
+        c.carName.trim() != autoName;
     _carNameCtrl = TextEditingController(
       text: hasCustomCarName ? c.carName : '',
     );
@@ -303,403 +304,401 @@ class _CarFormScreenState extends State<CarFormScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-              const _FormSectionHeader(
-                title: 'بيانات السيارة الأساسية',
-                icon: Icons.directions_car_outlined,
-              ),
-              const SizedBox(height: 12),
-              OilComboField(
-                labelText: 'نوع السيارة (الماركة) *',
-                hintText: 'اختر الماركة',
-                prefixIcon: Icons.directions_car_outlined,
-                options: CarOptions.brands,
-                initialValue: _make,
-                isRequired: true,
-                requiredMessage: 'يرجى اختيار نوع السيارة (الماركة)',
-                customHintText: 'أدخل ماركة السيارة',
-                onChanged: (value) => _make = value,
-              ),
-              const SizedBox(height: 16),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    flex: 3,
-                    child: TextFormField(
-                      controller: _modelCtrl,
-                      decoration: const InputDecoration(
-                        labelText: 'الموديل *',
-                        hintText: 'مثال: كامري',
-                        prefixIcon: Icon(Icons.car_repair_outlined),
-                        border: OutlineInputBorder(),
+                _NumberedSection(number: 1, title: 'السيارة', children: [
+                  OilComboField(
+                    labelText: 'نوع السيارة (الماركة) *',
+                    hintText: 'اختر الماركة',
+                    prefixIcon: Icons.directions_car_outlined,
+                    options: CarOptions.brands,
+                    initialValue: _make,
+                    isRequired: true,
+                    requiredMessage: 'يرجى اختيار نوع السيارة (الماركة)',
+                    customHintText: 'أدخل ماركة السيارة',
+                    onChanged: (value) => _make = value,
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        flex: 3,
+                        child: TextFormField(
+                          controller: _modelCtrl,
+                          decoration: const InputDecoration(
+                            labelText: 'الموديل *',
+                            hintText: 'مثال: كامري',
+                            prefixIcon: Icon(Icons.car_repair_outlined),
+                          ),
+                          validator: (v) {
+                            if (v == null || v.trim().isEmpty) {
+                              return 'أدخل موديل السيارة';
+                            }
+                            return null;
+                          },
+                        ),
                       ),
-                      validator: (v) {
-                        if (v == null || v.trim().isEmpty) {
-                          return 'أدخل موديل السيارة';
-                        }
-                        return null;
-                      },
+                      const SizedBox(width: 12),
+                      Expanded(
+                        flex: 2,
+                        child: TextFormField(
+                          controller: _yearCtrl,
+                          keyboardType: TextInputType.number,
+                          inputFormatters: [
+                            FilteringTextInputFormatter.digitsOnly,
+                            LengthLimitingTextInputFormatter(4),
+                          ],
+                          decoration: const InputDecoration(
+                            labelText: 'سنة الصنع *',
+                            hintText: '2022',
+                            prefixIcon: Icon(Icons.calendar_today_outlined),
+                          ),
+                          validator: (v) {
+                            final year = int.tryParse((v ?? '').trim());
+                            if (year == null || year < 1950 || year > maxYear) {
+                              return '1950 - $maxYear';
+                            }
+                            return null;
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  TextFormField(
+                    controller: _carNameCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'اسم مخصص للسيارة (اختياري)',
+                      hintText: 'يُنشأ تلقائياً من الماركة والموديل والسنة',
+                      prefixIcon: Icon(Icons.label_outline),
                     ),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    flex: 2,
-                    child: TextFormField(
-                      controller: _yearCtrl,
-                      keyboardType: TextInputType.number,
-                      inputFormatters: [
-                        FilteringTextInputFormatter.digitsOnly,
-                        LengthLimitingTextInputFormatter(4),
-                      ],
-                      decoration: const InputDecoration(
-                        labelText: 'سنة الصنع *',
-                        hintText: '2022',
-                        prefixIcon: Icon(Icons.calendar_today_outlined),
-                        border: OutlineInputBorder(),
-                      ),
-                      validator: (v) {
-                        final year = int.tryParse((v ?? '').trim());
-                        if (year == null || year < 1950 || year > maxYear) {
-                          return '1950 - $maxYear';
-                        }
-                        return null;
-                      },
+                  const SizedBox(height: 20),
+                  const _FormSectionHeader(
+                    title: 'الشاصي واللوحة (أحدهما إلزامي)',
+                    icon: Icons.badge_outlined,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'أدخل رقم اللوحة أو رقم الشاصي على الأقل لإنشاء رمز QR مميز للسيارة.',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: _plateCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'رقم اللوحة',
+                      hintText: 'مثال: أ ب ج 1234',
+                      prefixIcon: Icon(Icons.credit_card_outlined),
                     ),
+                    onChanged: _onPlateOrVinChanged,
+                    validator: _validatePlateOrVin,
+                  ),
+                  const SizedBox(height: 16),
+                  TextFormField(
+                    controller: _vinCtrl,
+                    textCapitalization: TextCapitalization.characters,
+                    decoration: const InputDecoration(
+                      labelText: 'رقم الشاصي',
+                      hintText: 'مثال: 1HGBH41JXMN109186',
+                      prefixIcon: Icon(Icons.qr_code_2_outlined),
+                    ),
+                    onChanged: _onPlateOrVinChanged,
+                    validator: _validatePlateOrVin,
+                  ),
+                ]),
+                _NumberedSection(number: 2, title: 'الزيت والعداد', children: [
+                  OilComboField(
+                    labelText: 'نوع الزيت (الماركة)',
+                    hintText: 'اختر ماركة الزيت',
+                    prefixIcon: Icons.local_gas_station_outlined,
+                    options: OilOptions.brands,
+                    initialValue: _oilBrand,
+                    customHintText: 'أدخل ماركة الزيت',
+                    onChanged: (value) => _oilBrand = value,
+                  ),
+                  const SizedBox(height: 16),
+                  OilComboField(
+                    labelText: 'نوع / لزوجة الزيت *',
+                    hintText: 'اختر نوع / لزوجة الزيت',
+                    prefixIcon: Icons.oil_barrel_outlined,
+                    options: OilOptions.viscosities,
+                    initialValue: _oilType,
+                    isRequired: true,
+                    requiredMessage: 'يرجى اختيار نوع / لزوجة الزيت',
+                    customHintText: 'أدخل نوع / لزوجة الزيت',
+                    onChanged: (value) => _oilType = value,
+                  ),
+                  const SizedBox(height: 20),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextFormField(
+                          controller: _currentKmCtrl,
+                          keyboardType: TextInputType.number,
+                          inputFormatters: [
+                            FilteringTextInputFormatter.digitsOnly
+                          ],
+                          decoration: const InputDecoration(
+                            labelText: 'العداد الحالي (كم)',
+                            suffixText: 'كم',
+                          ),
+                          validator: (v) {
+                            final val = int.tryParse(v ?? '');
+                            if (val == null || val < 0) {
+                              return 'أدخل رقماً صحيحاً';
+                            }
+                            return null;
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: TextFormField(
+                          controller: _lastChangeKmCtrl,
+                          keyboardType: TextInputType.number,
+                          inputFormatters: [
+                            FilteringTextInputFormatter.digitsOnly
+                          ],
+                          decoration: const InputDecoration(
+                            labelText: 'عداد آخر تغيير (كم)',
+                            suffixText: 'كم',
+                          ),
+                          validator: (v) {
+                            final val = int.tryParse(v ?? '');
+                            if (val == null || val < 0) {
+                              return 'أدخل رقماً صحيحاً';
+                            }
+                            return null;
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  ListTile(
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      side: BorderSide(
+                        color: Theme.of(context).colorScheme.outlineVariant,
+                      ),
+                    ),
+                    leading: const Icon(Icons.event_outlined),
+                    title: const Text('تاريخ آخر تغيير زيت'),
+                    subtitle: Text(
+                      ReminderCalculator.formatArabicDate(_lastChangeDate),
+                    ),
+                    trailing: const Text('تغيير'),
+                    onTap: _pickLastChangeDate,
+                  ),
+                ]),
+                _NumberedSection(number: 3, title: 'متى نذكّرك؟', children: [
+                  TextFormField(
+                    controller: _intervalKmCtrl,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    decoration: const InputDecoration(
+                      labelText: 'تغيير الزيت كل (كم)',
+                      suffixText: 'كم',
+                    ),
+                    validator: (v) {
+                      final val = int.tryParse(v ?? '');
+                      if (val == null || val < 500 || val > 50000) {
+                        return 'أدخل مسافة بين 500 و 50,000 كم';
+                      }
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    children: [3000, 5000, 7000, 10000].map((km) {
+                      return ActionChip(
+                        label:
+                            Text('${ReminderCalculator.formatNumber(km)} كم'),
+                        onPressed: () => _intervalKmCtrl.text = km.toString(),
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 20),
+                  TextFormField(
+                    controller: _intervalMonthsCtrl,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    decoration: const InputDecoration(
+                      labelText: 'أو كل (أشهر)',
+                      suffixText: 'شهر',
+                    ),
+                    validator: (v) {
+                      final val = int.tryParse(v ?? '');
+                      if (val == null || val < 1 || val > 36) {
+                        return 'أدخل مدة بين 1 و 36 شهراً';
+                      }
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    children: [3, 6, 9, 12].map((months) {
+                      return ActionChip(
+                        label: Text('$months أشهر'),
+                        onPressed: () =>
+                            _intervalMonthsCtrl.text = months.toString(),
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 20),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextFormField(
+                          controller: _earlyDaysCtrl,
+                          keyboardType: TextInputType.number,
+                          inputFormatters: [
+                            FilteringTextInputFormatter.digitsOnly
+                          ],
+                          decoration: const InputDecoration(
+                            labelText: 'تنبيه قبل الموعد (أيام)',
+                          ),
+                          validator: (v) {
+                            final val = int.tryParse(v ?? '');
+                            if (val == null || val < 0 || val > 60) {
+                              return '0 - 60';
+                            }
+                            return null;
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: TextFormField(
+                          controller: _earlyKmCtrl,
+                          keyboardType: TextInputType.number,
+                          inputFormatters: [
+                            FilteringTextInputFormatter.digitsOnly
+                          ],
+                          decoration: const InputDecoration(
+                            labelText: 'تنبيه قبل الموعد (كم)',
+                          ),
+                          validator: (v) {
+                            final val = int.tryParse(v ?? '');
+                            if (val == null || val < 0 || val > 5000) {
+                              return '0 - 5000';
+                            }
+                            return null;
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  ListTile(
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      side: BorderSide(
+                        color: Theme.of(context).colorScheme.outlineVariant,
+                      ),
+                    ),
+                    leading: const Icon(Icons.alarm),
+                    title: const Text('وقت رنين التنبيه'),
+                    subtitle: Text(
+                      ReminderCalculator.formatTime(
+                          _reminderHour, _reminderMinute),
+                    ),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: _pickTime,
+                  ),
+                  const SizedBox(height: 10),
+                  SwitchListTile(
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      side: BorderSide(
+                        color: Theme.of(context).colorScheme.outlineVariant,
+                      ),
+                    ),
+                    title: const Text('تذكير أسبوعي لتحديث العداد'),
+                    subtitle: const Text(
+                      'يرسل إشعاراً أسبوعياً لتحديث الكيلومترات في التطبيق',
+                    ),
+                    value: _weeklyCheckIn,
+                    onChanged: (value) =>
+                        setState(() => _weeklyCheckIn = value),
+                  ),
+                  const SizedBox(height: 16),
+                  OutlinedButton.icon(
+                    onPressed: _testAlarm,
+                    icon: const Icon(Icons.notifications_active_outlined),
+                    label: const Text('تجربة التنبيه الآن'),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(48),
+                    ),
+                  ),
+                ]),
+                _NumberedSection(
+                    number: 4,
+                    title: 'الوثائق',
+                    hint: 'اختياري',
+                    children: [
+                      _ExpiryDateTile(
+                        icon: Icons.verified_user_outlined,
+                        title: 'صلاحية التأمين',
+                        date: _insuranceExpiryDate,
+                        onPick: () => _pickExpiryDate(
+                          current: _insuranceExpiryDate,
+                          onSelected: (picked) => _insuranceExpiryDate = picked,
+                        ),
+                        onClear: () =>
+                            setState(() => _insuranceExpiryDate = null),
+                      ),
+                      const SizedBox(height: 10),
+                      _ExpiryDateTile(
+                        icon: Icons.fact_check_outlined,
+                        title: 'صلاحية الفحص الفني',
+                        date: _inspectionExpiryDate,
+                        onPick: () => _pickExpiryDate(
+                          current: _inspectionExpiryDate,
+                          onSelected: (picked) =>
+                              _inspectionExpiryDate = picked,
+                        ),
+                        onClear: () =>
+                            setState(() => _inspectionExpiryDate = null),
+                      ),
+                      const SizedBox(height: 10),
+                      _ExpiryDateTile(
+                        icon: Icons.receipt_long_outlined,
+                        title: 'صلاحية دمغة الجول',
+                        date: _roadStampExpiryDate,
+                        onPick: () => _pickExpiryDate(
+                          current: _roadStampExpiryDate,
+                          onSelected: (picked) => _roadStampExpiryDate = picked,
+                        ),
+                        onClear: () =>
+                            setState(() => _roadStampExpiryDate = null),
+                      ),
+                    ]),
+                const SizedBox(height: 4),
+                FilledButton.icon(
+                  onPressed: _save,
+                  icon: Icon(_isEditing ? Icons.save_outlined : Icons.add),
+                  label: Text(_isEditing ? 'حفظ التعديلات' : 'إضافة السيارة'),
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(52),
+                  ),
+                ),
+                if (_isEditing && widget.onDelete != null) ...[
+                  const SizedBox(height: 8),
+                  TextButton.icon(
+                    onPressed: _confirmDelete,
+                    style: TextButton.styleFrom(
+                      foregroundColor: Theme.of(context).colorScheme.error,
+                      minimumSize: const Size.fromHeight(48),
+                    ),
+                    icon: const Icon(Icons.delete_outline),
+                    label: const Text('حذف السيارة'),
                   ),
                 ],
-              ),
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: _carNameCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'اسم مخصص للسيارة (اختياري)',
-                  hintText: 'يُنشأ تلقائياً من الماركة والموديل والسنة',
-                  prefixIcon: Icon(Icons.label_outline),
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 20),
-              const _FormSectionHeader(
-                title: 'الشاصي واللوحة (أحدهما إلزامي)',
-                icon: Icons.badge_outlined,
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'أدخل رقم اللوحة أو رقم الشاصي على الأقل لإنشاء رمز QR مميز للسيارة.',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _plateCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'رقم اللوحة',
-                  hintText: 'مثال: أ ب ج 1234',
-                  prefixIcon: Icon(Icons.credit_card_outlined),
-                  border: OutlineInputBorder(),
-                ),
-                onChanged: _onPlateOrVinChanged,
-                validator: _validatePlateOrVin,
-              ),
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: _vinCtrl,
-                textCapitalization: TextCapitalization.characters,
-                decoration: const InputDecoration(
-                  labelText: 'رقم الشاصي',
-                  hintText: 'مثال: 1HGBH41JXMN109186',
-                  prefixIcon: Icon(Icons.qr_code_2_outlined),
-                  border: OutlineInputBorder(),
-                ),
-                onChanged: _onPlateOrVinChanged,
-                validator: _validatePlateOrVin,
-              ),
-              const SizedBox(height: 20),
-              const _FormSectionHeader(
-                title: 'تواريخ الصلاحيات (اختياري)',
-                icon: Icons.assignment_turned_in_outlined,
-              ),
-              const SizedBox(height: 12),
-              _ExpiryDateTile(
-                icon: Icons.verified_user_outlined,
-                title: 'صلاحية التأمين',
-                date: _insuranceExpiryDate,
-                onPick: () => _pickExpiryDate(
-                  current: _insuranceExpiryDate,
-                  onSelected: (picked) => _insuranceExpiryDate = picked,
-                ),
-                onClear: () => setState(() => _insuranceExpiryDate = null),
-              ),
-              const SizedBox(height: 10),
-              _ExpiryDateTile(
-                icon: Icons.fact_check_outlined,
-                title: 'صلاحية الفحص الفني',
-                date: _inspectionExpiryDate,
-                onPick: () => _pickExpiryDate(
-                  current: _inspectionExpiryDate,
-                  onSelected: (picked) => _inspectionExpiryDate = picked,
-                ),
-                onClear: () => setState(() => _inspectionExpiryDate = null),
-              ),
-              const SizedBox(height: 10),
-              _ExpiryDateTile(
-                icon: Icons.receipt_long_outlined,
-                title: 'صلاحية دمغة الجول',
-                date: _roadStampExpiryDate,
-                onPick: () => _pickExpiryDate(
-                  current: _roadStampExpiryDate,
-                  onSelected: (picked) => _roadStampExpiryDate = picked,
-                ),
-                onClear: () => setState(() => _roadStampExpiryDate = null),
-              ),
-              const SizedBox(height: 20),
-              const _FormSectionHeader(
-                title: 'بيانات الزيت والعداد',
-                icon: Icons.oil_barrel_outlined,
-              ),
-              const SizedBox(height: 12),
-              OilComboField(
-                labelText: 'نوع الزيت (الماركة)',
-                hintText: 'اختر ماركة الزيت',
-                prefixIcon: Icons.local_gas_station_outlined,
-                options: OilOptions.brands,
-                initialValue: _oilBrand,
-                customHintText: 'أدخل ماركة الزيت',
-                onChanged: (value) => _oilBrand = value,
-              ),
-              const SizedBox(height: 16),
-              OilComboField(
-                labelText: 'نوع / لزوجة الزيت *',
-                hintText: 'اختر نوع / لزوجة الزيت',
-                prefixIcon: Icons.oil_barrel_outlined,
-                options: OilOptions.viscosities,
-                initialValue: _oilType,
-                isRequired: true,
-                requiredMessage: 'يرجى اختيار نوع / لزوجة الزيت',
-                customHintText: 'أدخل نوع / لزوجة الزيت',
-                onChanged: (value) => _oilType = value,
-              ),
-              const SizedBox(height: 20),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextFormField(
-                      controller: _currentKmCtrl,
-                      keyboardType: TextInputType.number,
-                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                      decoration: const InputDecoration(
-                        labelText: 'العداد الحالي (كم)',
-                        suffixText: 'كم',
-                        border: OutlineInputBorder(),
-                      ),
-                      validator: (v) {
-                        final val = int.tryParse(v ?? '');
-                        if (val == null || val < 0) {
-                          return 'أدخل رقماً صحيحاً';
-                        }
-                        return null;
-                      },
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: TextFormField(
-                      controller: _lastChangeKmCtrl,
-                      keyboardType: TextInputType.number,
-                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                      decoration: const InputDecoration(
-                        labelText: 'عداد آخر تغيير (كم)',
-                        suffixText: 'كم',
-                        border: OutlineInputBorder(),
-                      ),
-                      validator: (v) {
-                        final val = int.tryParse(v ?? '');
-                        if (val == null || val < 0) {
-                          return 'أدخل رقماً صحيحاً';
-                        }
-                        return null;
-                      },
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              ListTile(
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  side: BorderSide(
-                    color: Theme.of(context).colorScheme.outlineVariant,
-                  ),
-                ),
-                leading: const Icon(Icons.event_outlined),
-                title: const Text('تاريخ آخر تغيير زيت'),
-                subtitle: Text(
-                  ReminderCalculator.formatArabicDate(_lastChangeDate),
-                ),
-                trailing: const Text('تغيير'),
-                onTap: _pickLastChangeDate,
-              ),
-              const SizedBox(height: 20),
-              TextFormField(
-                controller: _intervalKmCtrl,
-                keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                decoration: const InputDecoration(
-                  labelText: 'تغيير الزيت كل (كم)',
-                  suffixText: 'كم',
-                  border: OutlineInputBorder(),
-                ),
-                validator: (v) {
-                  final val = int.tryParse(v ?? '');
-                  if (val == null || val < 500 || val > 50000) {
-                    return 'أدخل مسافة بين 500 و 50,000 كم';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                children: [3000, 5000, 7000, 10000].map((km) {
-                  return ActionChip(
-                    label: Text('${ReminderCalculator.formatNumber(km)} كم'),
-                    onPressed: () => _intervalKmCtrl.text = km.toString(),
-                  );
-                }).toList(),
-              ),
-              const SizedBox(height: 20),
-              TextFormField(
-                controller: _intervalMonthsCtrl,
-                keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                decoration: const InputDecoration(
-                  labelText: 'أو كل (أشهر)',
-                  suffixText: 'شهر',
-                  border: OutlineInputBorder(),
-                ),
-                validator: (v) {
-                  final val = int.tryParse(v ?? '');
-                  if (val == null || val < 1 || val > 36) {
-                    return 'أدخل مدة بين 1 و 36 شهراً';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                children: [3, 6, 9, 12].map((months) {
-                  return ActionChip(
-                    label: Text('$months أشهر'),
-                    onPressed: () =>
-                        _intervalMonthsCtrl.text = months.toString(),
-                  );
-                }).toList(),
-              ),
-              const SizedBox(height: 20),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextFormField(
-                      controller: _earlyDaysCtrl,
-                      keyboardType: TextInputType.number,
-                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                      decoration: const InputDecoration(
-                        labelText: 'تنبيه قبل الموعد (أيام)',
-                        border: OutlineInputBorder(),
-                      ),
-                      validator: (v) {
-                        final val = int.tryParse(v ?? '');
-                        if (val == null || val < 0 || val > 60) {
-                          return '0 - 60';
-                        }
-                        return null;
-                      },
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: TextFormField(
-                      controller: _earlyKmCtrl,
-                      keyboardType: TextInputType.number,
-                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                      decoration: const InputDecoration(
-                        labelText: 'تنبيه قبل الموعد (كم)',
-                        border: OutlineInputBorder(),
-                      ),
-                      validator: (v) {
-                        final val = int.tryParse(v ?? '');
-                        if (val == null || val < 0 || val > 5000) {
-                          return '0 - 5000';
-                        }
-                        return null;
-                      },
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              ListTile(
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  side: BorderSide(
-                    color: Theme.of(context).colorScheme.outlineVariant,
-                  ),
-                ),
-                leading: const Icon(Icons.alarm),
-                title: const Text('وقت رنين التنبيه'),
-                subtitle: Text(
-                  ReminderCalculator.formatTime(_reminderHour, _reminderMinute),
-                ),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: _pickTime,
-              ),
-              const SizedBox(height: 10),
-              SwitchListTile(
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  side: BorderSide(
-                    color: Theme.of(context).colorScheme.outlineVariant,
-                  ),
-                ),
-                title: const Text('تذكير أسبوعي لتحديث العداد'),
-                subtitle: const Text(
-                  'يرسل إشعاراً أسبوعياً لتحديث الكيلومترات في التطبيق',
-                ),
-                value: _weeklyCheckIn,
-                onChanged: (value) => setState(() => _weeklyCheckIn = value),
-              ),
-              const SizedBox(height: 16),
-              OutlinedButton.icon(
-                onPressed: _testAlarm,
-                icon: const Icon(Icons.notifications_active_outlined),
-                label: const Text('تجربة التنبيه الآن'),
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size.fromHeight(48),
-                ),
-              ),
-              const SizedBox(height: 16),
-              FilledButton.icon(
-                onPressed: _save,
-                icon: Icon(_isEditing ? Icons.save_outlined : Icons.add),
-                label: Text(_isEditing ? 'حفظ التعديلات' : 'إضافة السيارة'),
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(52),
-                ),
-              ),
-              if (_isEditing && widget.onDelete != null) ...[
-                const SizedBox(height: 8),
-                TextButton.icon(
-                  onPressed: _confirmDelete,
-                  style: TextButton.styleFrom(
-                    foregroundColor: Theme.of(context).colorScheme.error,
-                    minimumSize: const Size.fromHeight(48),
-                  ),
-                  icon: const Icon(Icons.delete_outline),
-                  label: const Text('حذف السيارة'),
-                ),
-              ],
               ],
             ),
           ),
@@ -763,9 +762,7 @@ class _ExpiryDateTile extends StatelessWidget {
       leading: Icon(icon),
       title: Text(title),
       subtitle: Text(
-        date != null
-            ? ReminderCalculator.formatArabicDate(date!)
-            : 'غير محدد',
+        date != null ? ReminderCalculator.formatArabicDate(date!) : 'غير محدد',
         style: date == null
             ? TextStyle(color: colorScheme.onSurfaceVariant)
             : null,
@@ -784,6 +781,87 @@ class _ExpiryDateTile extends StatelessWidget {
             )
           : const Text('تحديد'),
       onTap: onPick,
+    );
+  }
+}
+
+/// A numbered card of the car form («1 السيارة»، «2 الزيت والعداد» …).
+class _NumberedSection extends StatelessWidget {
+  const _NumberedSection({
+    required this.number,
+    required this.title,
+    required this.children,
+    this.hint,
+  });
+
+  final int number;
+  final String title;
+  final String? hint;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Material(
+        color: theme.brightness == Brightness.light
+            ? Colors.white
+            : theme.colorScheme.surfaceContainerHigh,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: BorderSide(color: theme.colorScheme.outlineVariant),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 26,
+                    height: 26,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.primary,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Text(
+                      '$number',
+                      style: TextStyle(
+                        color: theme.colorScheme.onPrimary,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  if (hint != null) ...[
+                    const SizedBox(width: 8),
+                    Text(
+                      hint!,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+              const SizedBox(height: 14),
+              ...children,
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
