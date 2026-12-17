@@ -171,6 +171,8 @@ class OilReminderConfig {
     this.oilBrand = '',
     required this.oilType,
     required this.history,
+    this.odometerPhotoPath,
+    this.odometerPhotoKm,
   });
 
   final String id;
@@ -197,6 +199,15 @@ class OilReminderConfig {
   final String oilBrand;
   final String oilType;
   final List<OilHistoryEntry> history;
+
+  /// Storage path of the photo taken with the reading [odometerPhotoKm];
+  /// sent with that reading only.
+  final String? odometerPhotoPath;
+  final int? odometerPhotoKm;
+
+  /// The photo of the current reading, if it has one.
+  String? get currentOdometerPhoto =>
+      odometerPhotoKm == currentKm ? odometerPhotoPath : null;
 
   static String composeCarName({
     required String make,
@@ -399,6 +410,8 @@ class OilReminderConfig {
     String? oilBrand,
     String? oilType,
     List<OilHistoryEntry>? history,
+    String? odometerPhotoPath,
+    int? odometerPhotoKm,
   }) {
     return OilReminderConfig(
       id: id ?? this.id,
@@ -434,6 +447,8 @@ class OilReminderConfig {
       oilBrand: oilBrand ?? this.oilBrand,
       oilType: oilType ?? this.oilType,
       history: history ?? this.history,
+      odometerPhotoPath: odometerPhotoPath ?? this.odometerPhotoPath,
+      odometerPhotoKm: odometerPhotoKm ?? this.odometerPhotoKm,
     );
   }
 
@@ -462,6 +477,8 @@ class OilReminderConfig {
         'oilBrand': oilBrand,
         'oilType': oilType,
         'history': history.map((e) => e.toJson()).toList(),
+        if (odometerPhotoPath != null) 'odometerPhotoPath': odometerPhotoPath,
+        if (odometerPhotoKm != null) 'odometerPhotoKm': odometerPhotoKm,
       };
 
   factory OilReminderConfig.fromJson(Map<String, dynamic> json) {
@@ -525,6 +542,8 @@ class OilReminderConfig {
           .whereType<Map<String, dynamic>>()
           .map(OilHistoryEntry.fromJson)
           .toList(),
+      odometerPhotoPath: json['odometerPhotoPath'] as String?,
+      odometerPhotoKm: (json['odometerPhotoKm'] as num?)?.toInt(),
     );
   }
 }

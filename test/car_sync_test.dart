@@ -280,6 +280,42 @@ void main() {
     expect(entry.changedAt, DateTime(2026, 11, 20, 14, 30));
   });
 
+  test('the invoice photo path reaches a new phone', () async {
+    final car =
+        _car().copyWith(history: [_entry(receipt: '$_user/receipt-1.jpg')]);
+    await storage.saveCars([car], accountId: _user);
+    await sync.sync(_user);
+    expect(remote.logs.values.single['receipt_url'], '$_user/receipt-1.jpg');
+    final other = await loadOnNewPhone();
+    expect(
+        other.single.history.single.receiptImagePath, '$_user/receipt-1.jpg');
+  });
+
+  test('an odometer photo goes with its own reading only', () async {
+    final car = _car(km: 50000);
+    await storage.saveCars([car], accountId: _user);
+    await sync.sync(_user);
+    final withPhoto = car.copyWith(
+      currentKm: 50400,
+      currentKmUpdatedAt: DateTime(2026, 12, 5),
+      odometerPhotoPath: '$_user/odo-1.jpg',
+      odometerPhotoKm: 50400,
+    );
+    await storage.saveCars([withPhoto], accountId: _user);
+    await sync.sync(_user);
+    final later = (await cars()).single.copyWith(
+          currentKm: 50900,
+          currentKmUpdatedAt: DateTime(2026, 12, 9),
+        );
+    await storage.saveCars([later], accountId: _user);
+    await sync.sync(_user);
+    final photos = {
+      for (final r in remote.readings.values) r['reading_km']: r['photo_url'],
+    };
+    expect(photos[50400], '$_user/odo-1.jpg');
+    expect(photos[50900], isNull);
+  });
+
   test('cars saved before sync existed are upgraded and uploaded', () async {
     final old = _car(id: 'car-123').copyWith(history: [_entry(id: '1700')]);
     final prefs = await SharedPreferences.getInstance();

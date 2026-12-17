@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -9,6 +10,7 @@ import '../models/platform_news_item.dart';
 import '../models/user_settings.dart';
 import '../services/calendar_export_service.dart';
 import '../services/notification_service.dart';
+import '../services/photo_service.dart';
 import '../services/platform_news_service.dart';
 import '../services/reminder_calculator.dart';
 import '../features/workshop/services/customer_workshop.dart';
@@ -17,6 +19,7 @@ import '../theme/addad_theme.dart';
 import '../widgets/addad_brand.dart';
 import '../widgets/car_qr_code_widget.dart';
 import '../widgets/oil_combo_field.dart';
+import '../widgets/photo_attach_button.dart';
 import 'custom_reminder_form_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
@@ -212,18 +215,22 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Future<void> _openUpdateOdometerDialog(OilReminderConfig config) async {
-    final newKm = await showModalBottomSheet<int>(
+    final result = await showModalBottomSheet<_OdometerResult>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
       builder: (context) => _OdometerSheet(config: config),
     );
 
-    if (newKm == null) return;
+    if (result == null) return;
+    final newKm = result.km;
+    final photoPath = await _uploadPhoto(result.photo);
 
     final updated = config.copyWith(
       currentKm: newKm,
       currentKmUpdatedAt: DateTime.now(),
+      odometerPhotoPath: photoPath,
+      odometerPhotoKm: photoPath == null ? null : newKm,
     );
     widget.onCarUpdated(updated);
 
@@ -278,6 +285,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
+  /// Uploads an attached photo; null when there is none or it failed (the
+  /// record is saved without it, and the person is told).
+  Future<String?> _uploadPhoto(Uint8List? bytes) async {
+    if (bytes == null) return null;
+    try {
+      return await PhotoService.instance.upload(bytes);
+    } catch (e) {
+      debugPrint('Dashboard: photo not uploaded: $e');
+      _showSnackBar('حُفظ السجل بدون الصورة: تعذّر رفعها. تأكد من الاتصال.');
+      return null;
+    }
+  }
+
   Future<void> _openLogOilChangeDialog(OilReminderConfig config) async {
     final result = await Navigator.of(context).push<_OilChangeResult>(
       MaterialPageRoute(
@@ -289,6 +309,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
     final selectedDate = result.date;
     final changeKm = result.km;
+    final receiptPath = await _uploadPhoto(result.photo);
     final oilBrand = result.oilBrand.trim();
     final oilType = result.oilType.trim();
 
@@ -303,6 +324,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       notes: result.notes.trim(),
       costLyd: result.costLyd,
       workshopName: result.placeName.trim(),
+      receiptImagePath: receiptPath,
     );
 
     final updated = config.copyWith(
@@ -1938,9 +1960,12 @@ class _OdometerSheetState extends State<_OdometerSheet> {
     _ctrl.text = (current + delta).toString();
   }
 
+  Uint8List? _photo;
+
   void _save() {
     if (_formKey.currentState?.validate() ?? false) {
-      Navigator.of(context).pop(int.parse(_ctrl.text));
+      Navigator.of(context)
+          .pop(_OdometerResult(km: int.parse(_ctrl.text), photo: _photo));
     }
   }
 
@@ -2136,6 +2161,13 @@ class _OdometerSheetState extends State<_OdometerSheet> {
                     ),
                   ),
                 ],
+                if (PhotoService.instance.isAvailable) ...[
+                  const SizedBox(height: 16),
+                  PhotoAttachButton(
+                    label: 'إرفاق صورة العداد (اختياري)',
+                    onChanged: (b) => _photo = b,
+                  ),
+                ],
                 const SizedBox(height: 16),
                 FilledButton(
                   style: FilledButton.styleFrom(
@@ -2153,6 +2185,13 @@ class _OdometerSheetState extends State<_OdometerSheet> {
   }
 }
 
+class _OdometerResult {
+  const _OdometerResult({required this.km, this.photo});
+
+  final int km;
+  final Uint8List? photo;
+}
+
 class _OilChangeResult {
   const _OilChangeResult({
     required this.date,
@@ -2164,8 +2203,10 @@ class _OilChangeResult {
     required this.placeName,
     required this.costLyd,
     required this.notes,
+    this.photo,
   });
 
+  final Uint8List? photo;
   final DateTime date;
   final int km;
   final String oilBrand;
@@ -2200,6 +2241,7 @@ class _OilChangePageState extends State<_OilChangePage> {
   late String _type = widget.config.lastFilledOilType;
   bool _oilFilter = false;
   bool _airFilter = false;
+  Uint8List? _photo;
 
   @override
   void initState() {
@@ -2238,6 +2280,7 @@ class _OilChangePageState extends State<_OilChangePage> {
       placeName: _place.text,
       costLyd: double.tryParse(_cost.text.trim()),
       notes: _notes.text,
+      photo: _photo,
     ));
   }
 
@@ -2434,6 +2477,13 @@ class _OilChangePageState extends State<_OilChangePage> {
                       return v == null || v < 0 ? 'أدخل مبلغاً صحيحاً' : null;
                     },
                   ),
+                  if (PhotoService.instance.isAvailable) ...[
+                    const SizedBox(height: 12),
+                    PhotoAttachButton(
+                      label: 'صورة الفاتورة',
+                      onChanged: (b) => _photo = b,
+                    ),
+                  ],
                   const SizedBox(height: 12),
                   TextFormField(
                     controller: _notes,

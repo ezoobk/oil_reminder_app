@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../models/oil_reminder_config.dart';
+import '../services/photo_service.dart';
 import '../services/reminder_calculator.dart';
 import '../theme/addad_theme.dart';
 
@@ -335,6 +336,21 @@ class _TimelineItem extends StatelessWidget {
                           style: TextStyle(fontSize: 13, color: muted),
                         ),
                       ),
+                    if ((entry.receiptImagePath ?? '').isNotEmpty &&
+                        PhotoService.instance.isAvailable)
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: TextButton.icon(
+                          onPressed: () => showStoredPhoto(
+                            context,
+                            path: entry.receiptImagePath!,
+                            title: 'صورة الفاتورة',
+                          ),
+                          icon:
+                              const Icon(Icons.receipt_long_outlined, size: 18),
+                          label: const Text('عرض صورة الفاتورة'),
+                        ),
+                      ),
                     if (entry.workshopName.isNotEmpty) ...[
                       const SizedBox(height: 10),
                       Divider(
@@ -381,4 +397,59 @@ class _TimelineItem extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Opens a photo from the private bucket through a short-lived link.
+Future<void> showStoredPhoto(
+  BuildContext context, {
+  required String path,
+  required String title,
+}) {
+  return showDialog<void>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text(title),
+      contentPadding: const EdgeInsets.all(12),
+      content: SizedBox(
+        width: 360,
+        child: FutureBuilder<String>(
+          future: PhotoService.instance.signedUrl(path),
+          builder: (context, snap) {
+            if (snap.hasError) {
+              return const Padding(
+                padding: EdgeInsets.all(16),
+                child: Text('تعذّر تحميل الصورة. تأكد من الاتصال.'),
+              );
+            }
+            final url = snap.data;
+            if (url == null) {
+              return const SizedBox(
+                height: 160,
+                child: Center(child: CircularProgressIndicator()),
+              );
+            }
+            return ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: InteractiveViewer(
+                child: Image.network(
+                  url,
+                  fit: BoxFit.contain,
+                  errorBuilder: (_, __, ___) => const Padding(
+                    padding: EdgeInsets.all(16),
+                    child: Text('تعذّر تحميل الصورة. تأكد من الاتصال.'),
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('إغلاق'),
+        ),
+      ],
+    ),
+  );
 }

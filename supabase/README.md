@@ -19,7 +19,7 @@ Authentication ← Sign In / Providers ← Email ← أوقف **Confirm email** 
 1. SQL Editor ← New query.
 2. الصق محتوى `supabase/migrations/0001_init.sql` كاملاً ← Run.
 3. يجب أن ترى `Success`. تشغيله مرة ثانية آمن.
-4. كرّر الأمر نفسه مع بقية ملفات `supabase/migrations` **بالترتيب**: `0002_grants.sql` ثم `0003_car_sync.sql` ثم `0004_vehicle_columns.sql` ثم `0005_workshop_links.sql` ثم `0006_admin.sql` ثم `0007_reminder_events.sql` ثم `0008_push.sql` ثم `0009_loyalty_settings.sql` ثم `0010_workshop_profile.sql`. إذا أعدت تشغيل ملف قديم، أعد تشغيل ما بعده أيضاً.
+4. كرّر الأمر نفسه مع بقية ملفات `supabase/migrations` **بالترتيب**: `0002_grants.sql` ثم `0003_car_sync.sql` ثم `0004_vehicle_columns.sql` ثم `0005_workshop_links.sql` ثم `0006_admin.sql` ثم `0007_reminder_events.sql` ثم `0008_push.sql` ثم `0009_loyalty_settings.sql` ثم `0010_workshop_profile.sql` ثم `0011_car_photos.sql`. إذا أعدت تشغيل ملف قديم، أعد تشغيل ما بعده أيضاً.
 
 ## 4. ربط التطبيق
 

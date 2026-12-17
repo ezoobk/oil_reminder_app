@@ -129,6 +129,8 @@ class CarOutbox {
           'recorded_by': accountId,
           'recorded_at': car.currentKmUpdatedAt.toUtc().toIso8601String(),
           'is_correction': old != null && car.currentKm < old.currentKm,
+          if (car.currentOdometerPhoto != null)
+            'photo_url': car.currentOdometerPhoto,
         });
       }
       final oldLogs = {
@@ -242,6 +244,10 @@ class CarOutbox {
         'cost_lyd': entry.costLyd,
         'notes': entry.notes,
         'workshop_name': entry.workshopName,
+        // Storage path of the invoice photo (private bucket car-photos).
+        if (entry.receiptImagePath != null &&
+            entry.receiptImagePath!.isNotEmpty)
+          'receipt_url': entry.receiptImagePath,
       };
 
   /// Builds a car from a `vehicles` row with nested `maintenance_logs`.
@@ -293,6 +299,8 @@ class CarOutbox {
       oilBrand: row['oil_brand'] as String? ?? '',
       oilType: row['oil_viscosity'] as String? ?? '',
       history: history,
+      odometerPhotoPath: local?.odometerPhotoPath,
+      odometerPhotoKm: local?.odometerPhotoKm,
     );
   }
 
@@ -314,7 +322,8 @@ class CarOutbox {
       notes: row['notes'] as String? ?? '',
       costLyd: (row['cost_lyd'] as num?)?.toDouble(),
       workshopName: row['workshop_name'] as String? ?? '',
-      receiptImagePath: local?.receiptImagePath,
+      receiptImagePath:
+          row['receipt_url'] as String? ?? local?.receiptImagePath,
       workshopId: row['workshop_id'] as String? ?? local?.workshopId ?? '',
       workshopMapsUrl: local?.workshopMapsUrl ?? '',
       appliedRewardLabel: local?.appliedRewardLabel ?? '',
