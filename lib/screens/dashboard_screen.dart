@@ -212,74 +212,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Future<void> _openUpdateOdometerDialog(OilReminderConfig config) async {
-    final controller = TextEditingController(text: config.currentKm.toString());
-    final formKey = GlobalKey<FormState>();
-
-    final newKm = await showDialog<int>(
+    final newKm = await showModalBottomSheet<int>(
       context: context,
-      builder: (context) {
-        return AlertDialog(
-          title: Text('تحديث عداد ${config.carName}'),
-          content: Form(
-            key: formKey,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                TextFormField(
-                  controller: controller,
-                  keyboardType: TextInputType.number,
-                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  autofocus: true,
-                  decoration: const InputDecoration(
-                    labelText: 'قراءة العداد الحالية (كم)',
-                    suffixText: 'كم',
-                    border: OutlineInputBorder(),
-                  ),
-                  validator: (value) {
-                    final parsed = int.tryParse(value ?? '');
-                    if (parsed == null || parsed < 0) {
-                      return 'أدخل رقماً صحيحاً';
-                    }
-                    if (parsed < config.lastChangeKm) {
-                      return 'يجب أن يكون أكبر من أو يساوي ${ReminderCalculator.formatNumber(config.lastChangeKm)}';
-                    }
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 12),
-                Wrap(
-                  spacing: 8,
-                  children: [100, 500, 1000].map((delta) {
-                    return ActionChip(
-                      label: Text('+${ReminderCalculator.formatNumber(delta)}'),
-                      onPressed: () {
-                        final current =
-                            int.tryParse(controller.text) ?? config.currentKm;
-                        controller.text = (current + delta).toString();
-                      },
-                    );
-                  }).toList(),
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text('إلغاء'),
-            ),
-            FilledButton(
-              onPressed: () {
-                if (formKey.currentState?.validate() ?? false) {
-                  Navigator.of(context).pop(int.parse(controller.text));
-                }
-              },
-              child: const Text('حفظ'),
-            ),
-          ],
-        );
-      },
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (context) => _OdometerSheet(config: config),
     );
 
     if (newKm == null) return;
@@ -342,170 +279,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Future<void> _openLogOilChangeDialog(OilReminderConfig config) async {
-    DateTime selectedDate = DateTime.now();
-    final kmController =
-        TextEditingController(text: config.currentKm.toString());
-    final notesController = TextEditingController();
-    final formKey = GlobalKey<FormState>();
-
-    String selectedOilBrand = config.lastFilledOilBrand;
-    String selectedOilType = config.lastFilledOilType;
-    bool oilFilterChanged = false;
-    bool airFilterChanged = false;
-
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) {
-        return StatefulBuilder(
-          builder: (context, setDialogState) {
-            return AlertDialog(
-              title: Text('تغيير زيت ${config.carName}'),
-              content: SingleChildScrollView(
-                child: Form(
-                  key: formKey,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        leading: const Icon(Icons.event),
-                        title: const Text('تاريخ التغيير'),
-                        subtitle: Text(
-                          ReminderCalculator.formatArabicDate(selectedDate),
-                        ),
-                        trailing: TextButton(
-                          onPressed: () async {
-                            final picked = await showDatePicker(
-                              context: context,
-                              initialDate: selectedDate,
-                              firstDate: DateTime(2015),
-                              lastDate: DateTime.now(),
-                            );
-                            if (picked != null) {
-                              setDialogState(() {
-                                selectedDate = picked;
-                              });
-                            }
-                          },
-                          child: const Text('تعديل'),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      TextFormField(
-                        controller: kmController,
-                        keyboardType: TextInputType.number,
-                        inputFormatters: [
-                          FilteringTextInputFormatter.digitsOnly,
-                        ],
-                        decoration: const InputDecoration(
-                          labelText: 'قراءة العداد عند التغيير (كم)',
-                          suffixText: 'كم',
-                          border: OutlineInputBorder(),
-                        ),
-                        validator: (value) {
-                          final parsed = int.tryParse(value ?? '');
-                          if (parsed == null || parsed < 0) {
-                            return 'أدخل رقم عداد صحيح';
-                          }
-                          return null;
-                        },
-                      ),
-                      const SizedBox(height: 12),
-                      OilComboField(
-                        labelText: 'نوع الزيت (الماركة)',
-                        hintText: 'اختر ماركة الزيت',
-                        options: OilOptions.brands,
-                        initialValue: selectedOilBrand,
-                        customHintText: 'أدخل ماركة الزيت',
-                        onChanged: (value) {
-                          selectedOilBrand = value;
-                        },
-                      ),
-                      const SizedBox(height: 12),
-                      OilComboField(
-                        labelText: 'نوع / لزوجة الزيت *',
-                        hintText: 'اختر نوع / لزوجة الزيت',
-                        options: OilOptions.viscosities,
-                        initialValue: selectedOilType,
-                        isRequired: true,
-                        requiredMessage: 'يرجى اختيار نوع / لزوجة الزيت',
-                        customHintText: 'أدخل نوع / لزوجة الزيت',
-                        onChanged: (value) {
-                          selectedOilType = value;
-                        },
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        'تغيير الفلاتر:',
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                              fontWeight: FontWeight.w600,
-                            ),
-                      ),
-                      CheckboxListTile(
-                        contentPadding: EdgeInsets.zero,
-                        controlAffinity: ListTileControlAffinity.leading,
-                        dense: true,
-                        title: const Text('فلتر الزيت'),
-                        value: oilFilterChanged,
-                        onChanged: (value) {
-                          setDialogState(() {
-                            oilFilterChanged = value ?? false;
-                          });
-                        },
-                      ),
-                      CheckboxListTile(
-                        contentPadding: EdgeInsets.zero,
-                        controlAffinity: ListTileControlAffinity.leading,
-                        dense: true,
-                        title: const Text('فلتر الهواء'),
-                        value: airFilterChanged,
-                        onChanged: (value) {
-                          setDialogState(() {
-                            airFilterChanged = value ?? false;
-                          });
-                        },
-                      ),
-                      const SizedBox(height: 8),
-                      TextFormField(
-                        controller: notesController,
-                        maxLines: 2,
-                        decoration: const InputDecoration(
-                          labelText: 'ملاحظات (اختياري)',
-                          hintText: 'مثال: إضافة ملاحظة عن الصيانة',
-                          border: OutlineInputBorder(),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.of(context).pop(false),
-                  child: const Text('إلغاء'),
-                ),
-                FilledButton(
-                  onPressed: () {
-                    if (formKey.currentState?.validate() ?? false) {
-                      Navigator.of(context).pop(true);
-                    }
-                  },
-                  child: const Text('تأكيد وإعادة ضبط المنبه'),
-                ),
-              ],
-            );
-          },
-        );
-      },
+    final result = await Navigator.of(context).push<_OilChangeResult>(
+      MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (_) => _OilChangePage(config: config),
+      ),
     );
+    if (result == null) return;
 
-    if (confirmed != true) return;
-
-    final changeKm = int.parse(kmController.text);
-    final oilBrand = selectedOilBrand.trim();
-    final oilType = selectedOilType.trim();
-    final notes = notesController.text.trim();
+    final selectedDate = result.date;
+    final changeKm = result.km;
+    final oilBrand = result.oilBrand.trim();
+    final oilType = result.oilType.trim();
 
     final entry = OilHistoryEntry(
       id: const Uuid().v4(),
@@ -513,9 +298,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
       odometerKm: changeKm,
       oilBrand: oilBrand,
       oilType: oilType,
-      oilFilterChanged: oilFilterChanged,
-      airFilterChanged: airFilterChanged,
-      notes: notes,
+      oilFilterChanged: result.oilFilter,
+      airFilterChanged: result.airFilter,
+      notes: result.notes.trim(),
+      costLyd: result.costLyd,
+      workshopName: result.placeName.trim(),
     );
 
     final updated = config.copyWith(
@@ -2113,6 +1900,632 @@ class _LatestNewsSection extends StatelessWidget {
                 ),
               );
             }),
+        ],
+      ),
+    );
+  }
+}
+
+/// «تحديث قراءة العداد»: the new reading with a live view of what it means.
+class _OdometerSheet extends StatefulWidget {
+  const _OdometerSheet({required this.config});
+
+  final OilReminderConfig config;
+
+  @override
+  State<_OdometerSheet> createState() => _OdometerSheetState();
+}
+
+class _OdometerSheetState extends State<_OdometerSheet> {
+  late final TextEditingController _ctrl =
+      TextEditingController(text: widget.config.currentKm.toString());
+  final _formKey = GlobalKey<FormState>();
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl.addListener(() => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  void _add(int delta) {
+    final current = int.tryParse(_ctrl.text) ?? widget.config.currentKm;
+    _ctrl.text = (current + delta).toString();
+  }
+
+  void _save() {
+    if (_formKey.currentState?.validate() ?? false) {
+      Navigator.of(context).pop(int.parse(_ctrl.text));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final config = widget.config;
+    final muted = theme.colorScheme.onSurfaceVariant;
+    final entered = int.tryParse(_ctrl.text);
+    final daysAgo = DateTime.now().difference(config.currentKmUpdatedAt).inDays;
+    final lastLine = daysAgo <= 0 ? 'اليوم' : 'قبل ${arabicDays(daysAgo)}';
+    final preview = entered == null || entered < config.lastChangeKm
+        ? null
+        : ReminderCalculator.evaluate(config.copyWith(currentKm: entered));
+    final delta = entered == null ? 0 : entered - config.currentKm;
+    final entersWarning = preview != null &&
+        preview.kmRemaining > 0 &&
+        preview.kmRemaining <= config.earlyWarningKm &&
+        (config.lastChangeKm + config.intervalKm - config.currentKm) >
+            config.earlyWarningKm;
+
+    return Padding(
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.viewInsetsOf(context).bottom,
+      ),
+      child: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: Form(
+            key: _formKey,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'تحديث قراءة العداد',
+                            style: TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w700,
+                              color: theme.colorScheme.primary,
+                            ),
+                          ),
+                          Text(
+                            '${config.carName} · آخر قراءة '
+                            '${ReminderCalculator.formatNumber(config.currentKm)} كم $lastLine',
+                            style: TextStyle(fontSize: 13, color: muted),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'إغلاق',
+                      onPressed: () => Navigator.of(context).pop(),
+                      icon: const Icon(Icons.close),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                TextFormField(
+                  controller: _ctrl,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  autofocus: true,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                      fontSize: 28, fontWeight: FontWeight.w700),
+                  decoration: const InputDecoration(
+                    labelText: 'القراءة الحالية (كم)',
+                    suffixText: 'كم',
+                  ),
+                  onFieldSubmitted: (_) => _save(),
+                  validator: (value) {
+                    final parsed = int.tryParse(value ?? '');
+                    if (parsed == null || parsed < 0) {
+                      return 'أدخل رقماً صحيحاً';
+                    }
+                    if (parsed < config.lastChangeKm) {
+                      return 'يجب أن يكون أكبر من أو يساوي ${ReminderCalculator.formatNumber(config.lastChangeKm)}';
+                    }
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    for (final d in const [100, 500, 1000]) ...[
+                      if (d != 100) const SizedBox(width: 8),
+                      Expanded(
+                        child: OutlinedButton(
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size(0, 44),
+                          ),
+                          onPressed: () => _add(d),
+                          child: Text(
+                            '+${ReminderCalculator.formatNumber(d)}',
+                            textDirection: TextDirection.ltr,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+                if (preview != null) ...[
+                  const SizedBox(height: 14),
+                  Semantics(
+                    liveRegion: true,
+                    child: Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: theme.brightness == Brightness.light
+                            ? const Color(0xFFF7F9F8)
+                            : theme.colorScheme.surfaceContainerHighest,
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  'مسافة منذ آخر قراءة',
+                                  style: TextStyle(fontSize: 13, color: muted),
+                                ),
+                              ),
+                              Text(
+                                '${delta >= 0 ? '+' : '−'}${ReminderCalculator.formatNumber(delta.abs())} كم',
+                                style: const TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 10),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  preview.kmRemaining >= 0
+                                      ? 'باقٍ على تغيير الزيت'
+                                      : 'تجاوزت موعد التغيير بـ',
+                                  style: TextStyle(fontSize: 13, color: muted),
+                                ),
+                              ),
+                              Text(
+                                '${ReminderCalculator.formatNumber(preview.kmRemaining.abs())} كم',
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w600,
+                                  color: switch (preview.urgency) {
+                                    ReminderUrgency.ok => null,
+                                    ReminderUrgency.soon =>
+                                      AddadColors.statusSoonText,
+                                    ReminderUrgency.overdue =>
+                                      const Color(0xFF9C1F18),
+                                  },
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(3),
+                            child: LinearProgressIndicator(
+                              value: preview.kmProgress,
+                              minHeight: 6,
+                              color: preview.urgency == ReminderUrgency.ok
+                                  ? theme.colorScheme.primary
+                                  : AddadColors.gold,
+                              backgroundColor: const Color(0xFFE3EAE8),
+                            ),
+                          ),
+                          if (entersWarning) ...[
+                            const SizedBox(height: 10),
+                            Text(
+                              'ستصلك ملاحظة الآن لأنك دخلت فترة التنبيه '
+                              '(${ReminderCalculator.formatNumber(config.earlyWarningKm)} كم).',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: AddadColors.statusSoonText,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 16),
+                FilledButton(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(52),
+                  ),
+                  onPressed: _save,
+                  child: const Text('حفظ القراءة'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _OilChangeResult {
+  const _OilChangeResult({
+    required this.date,
+    required this.km,
+    required this.oilBrand,
+    required this.oilType,
+    required this.oilFilter,
+    required this.airFilter,
+    required this.placeName,
+    required this.costLyd,
+    required this.notes,
+  });
+
+  final DateTime date;
+  final int km;
+  final String oilBrand;
+  final String oilType;
+  final bool oilFilter;
+  final bool airFilter;
+  final String placeName;
+  final double? costLyd;
+  final String notes;
+}
+
+/// «تم تغيير الزيت»: the change, what else was changed, where and how much,
+/// and the next due date it sets.
+class _OilChangePage extends StatefulWidget {
+  const _OilChangePage({required this.config});
+
+  final OilReminderConfig config;
+
+  @override
+  State<_OilChangePage> createState() => _OilChangePageState();
+}
+
+class _OilChangePageState extends State<_OilChangePage> {
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _km =
+      TextEditingController(text: widget.config.currentKm.toString());
+  final _place = TextEditingController();
+  final _cost = TextEditingController();
+  final _notes = TextEditingController();
+  DateTime _date = DateTime.now();
+  late String _brand = widget.config.lastFilledOilBrand;
+  late String _type = widget.config.lastFilledOilType;
+  bool _oilFilter = false;
+  bool _airFilter = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _km.addListener(() => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _km.dispose();
+    _place.dispose();
+    _cost.dispose();
+    _notes.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickDate() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _date,
+      firstDate: DateTime(2015),
+      lastDate: DateTime.now(),
+    );
+    if (picked != null) setState(() => _date = picked);
+  }
+
+  void _save() {
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+    Navigator.of(context).pop(_OilChangeResult(
+      date: _date,
+      km: int.parse(_km.text),
+      oilBrand: _brand,
+      oilType: _type,
+      oilFilter: _oilFilter,
+      airFilter: _airFilter,
+      placeName: _place.text,
+      costLyd: double.tryParse(_cost.text.trim()),
+      notes: _notes.text,
+    ));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final config = widget.config;
+    final muted = theme.colorScheme.onSurfaceVariant;
+    final km = int.tryParse(_km.text);
+    final today = DateTime.now();
+    final isToday = _date.year == today.year &&
+        _date.month == today.month &&
+        _date.day == today.day;
+    final nextDate = ReminderCalculator.addMonths(_date, config.intervalMonths);
+    final hasLast = config.lastFilledOilType.isNotEmpty ||
+        config.lastFilledOilBrand.isNotEmpty;
+
+    Widget section(List<Widget> children, {String? title, String? hint}) =>
+        Padding(
+            padding: const EdgeInsets.only(bottom: 14),
+            child: Material(
+                color: theme.brightness == Brightness.light
+                    ? Colors.white
+                    : theme.colorScheme.surfaceContainerHigh,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(20),
+                  side: BorderSide(color: theme.colorScheme.outlineVariant),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (title != null) ...[
+                        Text.rich(
+                          TextSpan(children: [
+                            TextSpan(
+                              text: title,
+                              style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            if (hint != null)
+                              TextSpan(
+                                text: '  $hint',
+                                style: TextStyle(fontSize: 12, color: muted),
+                              ),
+                          ]),
+                        ),
+                        const SizedBox(height: 10),
+                      ],
+                      ...children,
+                    ],
+                  ),
+                )));
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('تم تغيير الزيت'),
+            Text(
+              config.carName,
+              style: TextStyle(fontSize: 13, color: muted),
+            ),
+          ],
+        ),
+      ),
+      body: SafeArea(
+        top: false,
+        child: Form(
+          key: _formKey,
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+            children: [
+              section([
+                InkWell(
+                  onTap: _pickDate,
+                  borderRadius: BorderRadius.circular(14),
+                  child: InputDecorator(
+                    decoration: const InputDecoration(
+                      labelText: 'التاريخ',
+                      prefixIcon: Icon(Icons.event),
+                    ),
+                    child: Text(
+                      isToday
+                          ? 'اليوم، ${ReminderCalculator.formatArabicDate(_date)}'
+                          : ReminderCalculator.formatArabicDate(_date),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _km,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  decoration: const InputDecoration(
+                    labelText: 'قراءة العداد عند التغيير (كم)',
+                    suffixText: 'كم',
+                  ),
+                  validator: (value) {
+                    final parsed = int.tryParse(value ?? '');
+                    if (parsed == null || parsed < 0) {
+                      return 'أدخل رقم عداد صحيح';
+                    }
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 12),
+                OilComboField(
+                  labelText: 'نوع الزيت (الماركة)',
+                  hintText: 'اختر ماركة الزيت',
+                  options: OilOptions.brands,
+                  initialValue: _brand,
+                  customHintText: 'أدخل ماركة الزيت',
+                  onChanged: (value) => _brand = value,
+                ),
+                const SizedBox(height: 12),
+                OilComboField(
+                  labelText: 'نوع / لزوجة الزيت *',
+                  hintText: 'اختر نوع / لزوجة الزيت',
+                  options: OilOptions.viscosities,
+                  initialValue: _type,
+                  isRequired: true,
+                  requiredMessage: 'يرجى اختيار نوع / لزوجة الزيت',
+                  customHintText: 'أدخل نوع / لزوجة الزيت',
+                  onChanged: (value) => _type = value,
+                ),
+                if (hasLast) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    'عبّأنا الزيت من آخر تغيير. عدّل إن اختلف.',
+                    style: TextStyle(fontSize: 12, color: muted),
+                  ),
+                ],
+              ]),
+              section(title: 'ما الذي تغيّر أيضاً؟', [
+                Row(
+                  children: [
+                    Expanded(
+                      child: CheckboxListTile(
+                        contentPadding: EdgeInsets.zero,
+                        controlAffinity: ListTileControlAffinity.leading,
+                        dense: true,
+                        title: const Text('فلتر الزيت'),
+                        value: _oilFilter,
+                        onChanged: (v) =>
+                            setState(() => _oilFilter = v ?? false),
+                      ),
+                    ),
+                    Expanded(
+                      child: CheckboxListTile(
+                        contentPadding: EdgeInsets.zero,
+                        controlAffinity: ListTileControlAffinity.leading,
+                        dense: true,
+                        title: const Text('فلتر الهواء'),
+                        value: _airFilter,
+                        onChanged: (v) =>
+                            setState(() => _airFilter = v ?? false),
+                      ),
+                    ),
+                  ],
+                ),
+              ]),
+              section(
+                title: 'أين وكم؟',
+                hint: 'اختياري، يبني لك سجل المصاريف',
+                [
+                  TextFormField(
+                    controller: _place,
+                    decoration: const InputDecoration(
+                      labelText: 'الورشة أو المحل',
+                      hintText: 'مثال: مركز النخبة',
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: _cost,
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                    inputFormatters: [
+                      FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+                    ],
+                    decoration: const InputDecoration(
+                      labelText: 'التكلفة (د.ل)',
+                      hintText: '0.000',
+                    ),
+                    validator: (value) {
+                      final t = (value ?? '').trim();
+                      if (t.isEmpty) return null;
+                      final v = double.tryParse(t);
+                      return v == null || v < 0 ? 'أدخل مبلغاً صحيحاً' : null;
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: _notes,
+                    maxLines: 2,
+                    decoration: const InputDecoration(labelText: 'ملاحظات'),
+                  ),
+                ],
+              ),
+              section(title: 'الموعد القادم — أيهما أقرب', [
+                Row(
+                  children: [
+                    Expanded(
+                      child: _NextDueTile(
+                        label: 'عند العداد',
+                        value: km == null
+                            ? '—'
+                            : ReminderCalculator.formatNumber(
+                                km + config.intervalKm,
+                              ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _NextDueTile(
+                        label: 'أو في تاريخ',
+                        value: ReminderCalculator.formatArabicDate(nextDate),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'كل ${ReminderCalculator.formatNumber(config.intervalKm)} كم '
+                  'أو ${config.intervalMonths} أشهر. تغيّرها من تعديل السيارة.',
+                  style: TextStyle(fontSize: 12, color: muted),
+                ),
+              ]),
+            ],
+          ),
+        ),
+      ),
+      bottomNavigationBar: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+          child: FilledButton(
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(54),
+            ),
+            onPressed: _save,
+            child: const Text('حفظ وإعادة ضبط المنبه'),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _NextDueTile extends StatelessWidget {
+  const _NextDueTile({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: theme.brightness == Brightness.light
+            ? const Color(0xFFF7F9F8)
+            : theme.colorScheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 12,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: AlignmentDirectional.centerStart,
+            child: Text(
+              value,
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+            ),
+          ),
         ],
       ),
     );

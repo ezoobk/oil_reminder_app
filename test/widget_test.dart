@@ -300,7 +300,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Confirming without choosing viscosity triggers required validation.
-    await tester.tap(find.text('تأكيد وإعادة ضبط المنبه'));
+    await tester.tap(find.text('حفظ وإعادة ضبط المنبه'));
     await tester.pumpAndSettle();
     expect(find.text('يرجى اختيار نوع / لزوجة الزيت'), findsOneWidget);
 
@@ -326,7 +326,7 @@ void main() {
     await tester.tap(find.text('فلتر الهواء'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('تأكيد وإعادة ضبط المنبه'));
+    await tester.tap(find.text('حفظ وإعادة ضبط المنبه'));
     await tester.pumpAndSettle();
 
     expect(currentCar.oilBrand, 'موبيل 1 (Mobil 1)');

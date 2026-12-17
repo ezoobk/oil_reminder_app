@@ -340,7 +340,7 @@ void main() {
     await tester.tap(find.text('تحديث قراءة العداد'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField), '50700');
-    await tester.tap(find.text('حفظ'));
+    await tester.tap(find.text('حفظ القراءة'));
     await tester.pumpAndSettle();
     expect(find.textContaining('محفوظة على الهاتف'), findsOneWidget);
 
