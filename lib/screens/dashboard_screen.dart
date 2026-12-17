@@ -1,4 +1,7 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:uuid/uuid.dart';
 import '../models/oil_reminder_config.dart';
@@ -8,6 +11,10 @@ import '../services/calendar_export_service.dart';
 import '../services/notification_service.dart';
 import '../services/platform_news_service.dart';
 import '../services/reminder_calculator.dart';
+import '../features/workshop/services/customer_workshop.dart';
+import '../features/workshop/services/workshop_storage_service.dart';
+import '../theme/addad_theme.dart';
+import '../widgets/addad_brand.dart';
 import '../widgets/car_qr_code_widget.dart';
 import '../widgets/oil_combo_field.dart';
 import 'custom_reminder_form_screen.dart';
@@ -27,6 +34,9 @@ class DashboardScreen extends StatefulWidget {
     this.onUpdateReminder,
     this.onDeleteReminder,
     this.newsService,
+    this.greetingName,
+    this.onOpenMyWorkshop,
+    this.workshopStorage,
   });
 
   final List<OilReminderConfig> cars;
@@ -41,6 +51,13 @@ class DashboardScreen extends StatefulWidget {
   final ValueChanged<CustomReminder>? onUpdateReminder;
   final ValueChanged<CustomReminder>? onDeleteReminder;
   final PlatformNewsService? newsService;
+
+  /// Shown as «أهلاً، …» in the header.
+  final String? greetingName;
+
+  /// Opens the «ورشتي» tab from the workshop shortcut under the car card.
+  final VoidCallback? onOpenMyWorkshop;
+  final WorkshopStorageService? workshopStorage;
 
   @override
   State<DashboardScreen> createState() => _DashboardScreenState();
@@ -60,7 +77,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     super.initState();
     _pageController = PageController(
       initialPage: _clampedIndex,
-      viewportFraction: 0.92,
+      viewportFraction: 1,
     );
     _loadPublishedNews();
   }
@@ -147,12 +164,34 @@ class _DashboardScreenState extends State<DashboardScreen> {
     if (widget.cars.isNotEmpty &&
         _pageController.hasClients &&
         _pageController.page?.round() != _clampedIndex) {
-      _pageController.animateToPage(
-        _clampedIndex,
+      _animateTo(_clampedIndex);
+    }
+  }
+
+  /// True while the page is moved by code. The pages it passes on the way
+  /// must not be reported as the user's choice, or each one would restart the
+  /// animation towards itself.
+  bool _movingByCode = false;
+
+  Future<void> _animateTo(int index) async {
+    _movingByCode = true;
+    try {
+      await _pageController.animateToPage(
+        index,
         duration: const Duration(milliseconds: 280),
         curve: Curves.easeOutCubic,
       );
+    } finally {
+      _movingByCode = false;
     }
+    if (mounted && index != widget.selectedIndex) {
+      widget.onSelectedIndexChanged(index);
+    }
+  }
+
+  void _onPageChanged(int index) {
+    if (_movingByCode) return;
+    widget.onSelectedIndexChanged(index);
   }
 
   @override
@@ -496,8 +535,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     OilReminderConfig car,
     List<CustomReminder> reminders,
   ) async {
-    final items = [...reminders]
-      ..sort((a, b) {
+    final items = [...reminders]..sort((a, b) {
         final sa = ReminderCalculator.evaluateCustomReminder(a, car: car);
         final sb = ReminderCalculator.evaluateCustomReminder(b, car: car);
         final rankA = switch (sa.urgency) {
@@ -541,8 +579,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                         final updated = items[i]
                                             .copyWith(isCompleted: true);
                                         widget.onUpdateReminder!(updated);
-                                        setDialogState(
-                                            () => items.removeAt(i));
+                                        setDialogState(() => items.removeAt(i));
                                         if (items.isEmpty) {
                                           Navigator.of(dialogContext).pop();
                                         }
@@ -573,8 +610,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                     ? () {
                                         final removed = items[i];
                                         widget.onDeleteReminder!(removed);
-                                        setDialogState(
-                                            () => items.removeAt(i));
+                                        setDialogState(() => items.removeAt(i));
                                         if (items.isEmpty) {
                                           Navigator.of(dialogContext).pop();
                                         }
@@ -608,9 +644,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
     setState(() => _exporting = true);
     try {
       final box = buttonContext.findRenderObject() as RenderBox?;
-      final origin = box == null
-          ? null
-          : box.localToGlobal(Offset.zero) & box.size;
+      final origin =
+          box == null ? null : box.localToGlobal(Offset.zero) & box.size;
       await _calendarExport.exportAndShareCalendarAlarm(
         config,
         sharePositionOrigin: origin,
@@ -626,230 +661,405 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   void _goToPage(int index) {
     if (!_pageController.hasClients) return;
-    _pageController.animateToPage(
-      index,
-      duration: const Duration(milliseconds: 280),
-      curve: Curves.easeOutCubic,
-    );
+    _animateTo(index);
   }
 
   @override
   Widget build(BuildContext context) {
     final cars = widget.cars;
-    final colorScheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final name = widget.greetingName?.trim() ?? '';
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('لوحة التحكم'),
-        actions: [
-          if (cars.length > 1)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: Center(
-                child: Text(
-                  'اسحب البطاقة يميناً أو يساراً',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: colorScheme.onSurfaceVariant,
-                      ),
-                ),
+    final header = Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      child: Row(
+        children: [
+          AddadLogo(
+            size: 30,
+            arcColor: theme.colorScheme.primary,
+            dropColor: theme.colorScheme.primary,
+          ),
+          const SizedBox(width: 8),
+          Text(
+            'عدّاد',
+            style: TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.w700,
+              color: theme.colorScheme.primary,
+            ),
+          ),
+          const Spacer(),
+          if (name.isNotEmpty)
+            Text(
+              'أهلاً، ${name.split(' ').first}',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
         ],
       ),
-      body: SafeArea(
-        child: cars.isEmpty
-            ? SingleChildScrollView(
-                padding: const EdgeInsets.only(bottom: 24),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Card(
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(20),
-                          side: BorderSide(color: colorScheme.outlineVariant),
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.all(24),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.directions_car_outlined,
-                                size: 64,
-                                color: colorScheme.primary,
-                              ),
-                              const SizedBox(height: 12),
-                              Text(
-                                'لا توجد سيارات في لوحة التحكم',
-                                style: Theme.of(context).textTheme.titleMedium,
-                              ),
-                              const SizedBox(height: 8),
-                              const Text(
-                                'أضف سيارة جديدة لتظهر بطاقتها هنا وتبدأ متابعة تغيير الزيت.',
-                                textAlign: TextAlign.center,
-                              ),
-                              const SizedBox(height: 16),
-                              FilledButton.icon(
-                                onPressed: widget.onAddCar,
-                                icon: const Icon(Icons.add),
-                                label: const Text('إضافة سيارة جديدة'),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                    _LatestNewsSection(
-                      news: _publishedNews,
-                      loading: _loadingNews,
-                      onRefresh: _loadPublishedNews,
-                      onTapItem: _openNewsDetailsDialog,
-                    ),
-                  ],
-                ),
-              )
-            : LayoutBuilder(
-                builder: (context, constraints) {
-                  final hasMultiple = cars.length > 1;
-                  const minPageHeight = 640.0;
+    );
 
-                  final pageView = PageView.builder(
-                    controller: _pageController,
-                    itemCount: cars.length,
-                    onPageChanged: widget.onSelectedIndexChanged,
-                    itemBuilder: (context, index) {
-                      final config = cars[index];
-                      final carReminders = widget.customReminders
-                          .where(
-                            (r) =>
-                                r.carId == config.id &&
-                                r.isEnabled &&
-                                !r.isCompleted,
-                          )
-                          .toList(growable: false);
-                      return Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 6,
-                        ),
-                        child: Align(
-                          alignment: Alignment.topCenter,
-                          child: _CarDashboardCard(
-                            config: config,
-                            username: widget.username,
-                            index: index,
-                            totalCars: cars.length,
-                            exporting: _exporting,
-                            customReminders: carReminders,
-                            onUpdateOdometer: () =>
-                                _openUpdateOdometerDialog(config),
-                            onLogOilChange: () =>
-                                _openLogOilChangeDialog(config),
-                            onExportCalendar: (btnCtx) =>
-                                _exportCalendar(btnCtx, config),
-                            onEditCar: () => widget.onEditCar(config),
-                            onShowCustomReminders: () =>
-                                _openCustomRemindersDialog(
-                              config,
-                              carReminders,
+    final news = _LatestNewsSection(
+      news: _publishedNews,
+      loading: _loadingNews,
+      onRefresh: _loadPublishedNews,
+      onTapItem: _openNewsDetailsDialog,
+    );
+
+    if (cars.isEmpty) {
+      return Scaffold(
+        body: SafeArea(
+          child: ListView(
+            padding: const EdgeInsets.only(bottom: 24),
+            children: [
+              header,
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: _EmptyHome(onAddCar: widget.onAddCar),
+              ),
+              const SizedBox(height: 8),
+              news,
+            ],
+          ),
+        ),
+      );
+    }
+
+    final hasMultiple = cars.length > 1;
+    final selected = cars[_clampedIndex];
+
+    return Scaffold(
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.only(bottom: 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              header,
+              SizedBox(
+                height: 40,
+                child: ListView.separated(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  scrollDirection: Axis.horizontal,
+                  itemCount: cars.length + 1,
+                  separatorBuilder: (_, __) => const SizedBox(width: 8),
+                  itemBuilder: (context, index) {
+                    if (index == cars.length) {
+                      return Tooltip(
+                        message: 'إضافة سيارة',
+                        child: InkResponse(
+                          onTap: widget.onAddCar,
+                          radius: 24,
+                          child: Container(
+                            width: 40,
+                            height: 40,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              border:
+                                  Border.all(color: const Color(0xFF9FB0AE)),
                             ),
+                            child: Icon(Icons.add,
+                                size: 20, color: theme.colorScheme.primary),
                           ),
                         ),
                       );
-                    },
-                  );
-
-                  final chipsBar = hasMultiple
-                      ? Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-                          child: SizedBox(
-                            height: 40,
-                            child: ListView.separated(
-                              scrollDirection: Axis.horizontal,
-                              itemCount: cars.length,
-                              separatorBuilder: (_, __) =>
-                                  const SizedBox(width: 8),
-                              itemBuilder: (context, index) {
-                                final selected = index == _clampedIndex;
-                                return ChoiceChip(
-                                  label: Text(cars[index].carName),
-                                  selected: selected,
-                                  onSelected: (_) => _goToPage(index),
-                                );
-                              },
-                            ),
-                          ),
-                        )
-                      : const SizedBox.shrink();
-
-                  final pagerBar = hasMultiple
-                      ? Padding(
-                          padding: const EdgeInsets.only(bottom: 10, top: 4),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              IconButton(
-                                tooltip: 'السيارة السابقة',
-                                onPressed: _clampedIndex > 0
-                                    ? () => _goToPage(_clampedIndex - 1)
-                                    : null,
-                                icon: const Icon(Icons.arrow_back),
-                              ),
-                              Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: List.generate(cars.length, (index) {
-                                  final active = index == _clampedIndex;
-                                  return AnimatedContainer(
-                                    duration: const Duration(milliseconds: 200),
-                                    margin: const EdgeInsets.symmetric(
-                                      horizontal: 4,
-                                    ),
-                                    width: active ? 20 : 8,
-                                    height: 8,
-                                    decoration: BoxDecoration(
-                                      color: active
-                                          ? colorScheme.primary
-                                          : colorScheme.outlineVariant,
-                                      borderRadius: BorderRadius.circular(8),
-                                    ),
-                                  );
-                                }),
-                              ),
-                              IconButton(
-                                tooltip: 'السيارة التالية',
-                                onPressed: _clampedIndex < cars.length - 1
-                                    ? () => _goToPage(_clampedIndex + 1)
-                                    : null,
-                                icon: const Icon(Icons.arrow_forward),
-                              ),
-                            ],
-                          ),
-                        )
-                      : const SizedBox.shrink();
-
-                  return SingleChildScrollView(
-                    padding: const EdgeInsets.only(bottom: 24),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (hasMultiple) chipsBar,
-                        SizedBox(height: minPageHeight, child: pageView),
-                        if (hasMultiple) pagerBar,
-                        _LatestNewsSection(
-                          news: _publishedNews,
-                          loading: _loadingNews,
-                          onRefresh: _loadPublishedNews,
-                          onTapItem: _openNewsDetailsDialog,
-                        ),
-                      ],
+                    }
+                    final isSelected = index == _clampedIndex;
+                    return ChoiceChip(
+                      label: Text(cars[index].carName),
+                      selected: isSelected,
+                      showCheckmark: false,
+                      selectedColor: theme.colorScheme.primary,
+                      labelStyle: TextStyle(
+                        color: isSelected
+                            ? theme.colorScheme.onPrimary
+                            : theme.colorScheme.onSurface,
+                        fontWeight:
+                            isSelected ? FontWeight.w500 : FontWeight.w400,
+                      ),
+                      side: isSelected ? BorderSide.none : null,
+                      onSelected: (_) => _goToPage(index),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: 14),
+              _AutoHeightPageView(
+                controller: _pageController,
+                itemCount: cars.length,
+                onPageChanged: _onPageChanged,
+                itemBuilder: (context, index) {
+                  final config = cars[index];
+                  final carReminders = widget.customReminders
+                      .where(
+                        (r) =>
+                            r.carId == config.id &&
+                            r.isEnabled &&
+                            !r.isCompleted,
+                      )
+                      .toList(growable: false);
+                  return Padding(
+                    // Bottom room for the card's shadow inside the PageView.
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                    child: _CarDashboardCard(
+                      config: config,
+                      username: widget.username,
+                      exporting: _exporting,
+                      customReminders: carReminders,
+                      onUpdateOdometer: () => _openUpdateOdometerDialog(config),
+                      onLogOilChange: () => _openLogOilChangeDialog(config),
+                      onExportCalendar: (btnCtx) =>
+                          _exportCalendar(btnCtx, config),
+                      onEditCar: () => widget.onEditCar(config),
+                      onShowCustomReminders: () =>
+                          _openCustomRemindersDialog(config, carReminders),
                     ),
                   );
                 },
               ),
+              if (hasMultiple)
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Semantics(
+                    label: 'السيارة ${_clampedIndex + 1} من ${cars.length}',
+                    excludeSemantics: true,
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: List.generate(cars.length, (index) {
+                        final active = index == _clampedIndex;
+                        return AnimatedContainer(
+                          duration: const Duration(milliseconds: 200),
+                          margin: const EdgeInsets.symmetric(horizontal: 3),
+                          width: active ? 20 : 6,
+                          height: 6,
+                          decoration: BoxDecoration(
+                            color: active
+                                ? theme.colorScheme.primary
+                                : const Color(0xFFC3CFCD),
+                            borderRadius: BorderRadius.circular(3),
+                          ),
+                        );
+                      }),
+                    ),
+                  ),
+                ),
+              if (CustomerWorkshopLink.fromCar(selected) case final link?)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+                  child: _WorkshopLinkTile(
+                    key: ValueKey('ws-${selected.id}'),
+                    link: link,
+                    storage: widget.workshopStorage,
+                    onTap: widget.onOpenMyWorkshop,
+                  ),
+                ),
+              const SizedBox(height: 4),
+              news,
+            ],
+          ),
+        ),
       ),
+    );
+  }
+}
+
+/// A [PageView] as tall as its current page, so the card never clips or
+/// leaves a gap when one car has more rows than another.
+class _AutoHeightPageView extends StatefulWidget {
+  const _AutoHeightPageView({
+    required this.controller,
+    required this.itemCount,
+    required this.itemBuilder,
+    required this.onPageChanged,
+  });
+
+  final PageController controller;
+  final int itemCount;
+  final IndexedWidgetBuilder itemBuilder;
+  final ValueChanged<int> onPageChanged;
+
+  @override
+  State<_AutoHeightPageView> createState() => _AutoHeightPageViewState();
+}
+
+class _AutoHeightPageViewState extends State<_AutoHeightPageView> {
+  final Map<int, double> _heights = {};
+  late int _page = widget.controller.initialPage;
+
+  double get _height => _heights[_page] ?? _heights.values.fold(0.0, math.max);
+
+  @override
+  Widget build(BuildContext context) {
+    final height = _height;
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 200),
+      curve: Curves.easeOutCubic,
+      height: height == 0 ? 560 : height,
+      child: PageView.builder(
+        controller: widget.controller,
+        itemCount: widget.itemCount,
+        onPageChanged: (index) {
+          setState(() => _page = index);
+          widget.onPageChanged(index);
+        },
+        itemBuilder: (context, index) => OverflowBox(
+          minHeight: 0,
+          maxHeight: double.infinity,
+          alignment: Alignment.topCenter,
+          child: _SizeReporter(
+            onSize: (size) {
+              if (_heights[index] == size.height) return;
+              setState(() => _heights[index] = size.height);
+            },
+            child: widget.itemBuilder(context, index),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SizeReporter extends SingleChildRenderObjectWidget {
+  const _SizeReporter({required this.onSize, required super.child});
+
+  final ValueChanged<Size> onSize;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderSizeReporter(onSize);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderSizeReporter renderObject,
+  ) {
+    renderObject.onSize = onSize;
+  }
+}
+
+class _RenderSizeReporter extends RenderProxyBox {
+  _RenderSizeReporter(this.onSize);
+
+  ValueChanged<Size> onSize;
+  Size? _last;
+
+  @override
+  void performLayout() {
+    super.performLayout();
+    if (size != _last) {
+      _last = size;
+      final reported = size;
+      WidgetsBinding.instance.addPostFrameCallback((_) => onSize(reported));
+    }
+  }
+}
+
+class _EmptyHome extends StatelessWidget {
+  const _EmptyHome({required this.onAddCar});
+
+  final VoidCallback onAddCar;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    Widget benefit(IconData icon, String text) => Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFE0EBEA),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(icon, size: 20, color: AddadColors.petrol),
+              ),
+              const SizedBox(width: 12),
+              Expanded(child: Text(text, style: theme.textTheme.bodyMedium)),
+            ],
+          ),
+        );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Card(
+          margin: EdgeInsets.zero,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+            side: BorderSide(color: theme.colorScheme.outlineVariant),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(18, 22, 18, 18),
+            child: Column(
+              children: [
+                AddadLogo(
+                  size: 64,
+                  arcColor: theme.colorScheme.primary,
+                  dropColor: AddadColors.gold,
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  'أضف سيارتك الأولى',
+                  style: TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w700,
+                    color: theme.colorScheme.primary,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'نحتاج الماركة والعداد الحالي وتاريخ آخر تغيير زيت فقط. '
+                  'الباقي اختياري.',
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                    height: 1.7,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size.fromHeight(56),
+                    ),
+                    onPressed: onAddCar,
+                    icon: const Icon(Icons.add),
+                    label: const Text('إضافة سيارة'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Text(
+                  'ماذا ستحصل عليه',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+              benefit(Icons.notifications_active_outlined,
+                  'تنبيه قبل موعد الزيت، بالكيلومتر أو بالتاريخ'),
+              benefit(Icons.verified_user_outlined,
+                  'متابعة التأمين والفحص الفني ودمغة الجول'),
+              benefit(Icons.receipt_long_outlined,
+                  'سجل صيانة ومصاريف كامل لسيارتك'),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
@@ -858,8 +1068,6 @@ class _CarDashboardCard extends StatelessWidget {
   const _CarDashboardCard({
     required this.config,
     required this.username,
-    required this.index,
-    required this.totalCars,
     required this.exporting,
     required this.customReminders,
     required this.onUpdateOdometer,
@@ -871,8 +1079,6 @@ class _CarDashboardCard extends StatelessWidget {
 
   final OilReminderConfig config;
   final String username;
-  final int index;
-  final int totalCars;
   final bool exporting;
   final List<CustomReminder> customReminders;
   final VoidCallback onUpdateOdometer;
@@ -883,222 +1089,318 @@ class _CarDashboardCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final status = ReminderCalculator.evaluate(config);
-    final colorScheme = Theme.of(context).colorScheme;
     final oilSummary = ReminderCalculator.formatOilSummary(
       config.oilBrand,
       config.oilType,
     );
+    final subtitle = config.makeModelYearSummary;
 
-    return Card(
-      elevation: 1,
-      shape: RoundedRectangleBorder(
+    Widget tag(String text, {bool gold = false, IconData? icon}) => Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+          decoration: BoxDecoration(
+            color: gold ? AddadColors.goldBg : const Color(0xFFEEF2F1),
+            borderRadius: BorderRadius.circular(999),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (icon != null) ...[
+                Icon(icon, size: 13, color: const Color(0xFF7A5108)),
+                const SizedBox(width: 4),
+              ],
+              Flexible(
+                child: Text(
+                  text,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: gold
+                        ? const Color(0xFF7A5108)
+                        : const Color(0xFF3E5254),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+
+    Widget squareButton(String tooltip, IconData icon, VoidCallback onTap) =>
+        Tooltip(
+          message: tooltip,
+          child: Material(
+            color: const Color(0xFFEEF2F1),
+            borderRadius: BorderRadius.circular(14),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: onTap,
+              child: SizedBox.square(
+                dimension: 44,
+                child: Icon(icon, size: 22, color: AddadColors.petrol),
+              ),
+            ),
+          ),
+        );
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: theme.brightness == Brightness.light
+            ? Colors.white
+            : theme.colorScheme.surfaceContainerHigh,
         borderRadius: BorderRadius.circular(24),
-        side: BorderSide(color: colorScheme.outlineVariant),
+        boxShadow: const [
+          BoxShadow(color: Color(0xFFD3DDDB), offset: Offset(0, 1)),
+          BoxShadow(
+            color: Color(0x0F0E3B43),
+            offset: Offset(0, 8),
+            blurRadius: 24,
+          ),
+        ],
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      config.carName,
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    if (subtitle.isNotEmpty && subtitle != config.carName)
+                      Text(
+                        subtitle,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        if (config.plateNumber.isNotEmpty)
+                          tag('اللوحة ${config.plateNumber}'),
+                        if (config.plateNumber.isEmpty && config.vin.isNotEmpty)
+                          tag('الشاصي ${config.vin}'),
+                        if (oilSummary.isNotEmpty)
+                          tag(oilSummary,
+                              gold: true, icon: Icons.water_drop_outlined),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              squareButton(
+                'عرض رمز QR للسيارة',
+                Icons.qr_code_2,
+                () => showCarQrCodeDialog(
+                  context,
+                  car: config,
+                  username: username,
+                ),
+              ),
+              const SizedBox(width: 6),
+              squareButton(
+                  'تعديل بيانات السيارة', Icons.edit_outlined, onEditCar),
+            ],
+          ),
+          const SizedBox(height: 14),
+          _NextChangePanel(
+            config: config,
+            status: status,
+            onUpdateOdometer: onUpdateOdometer,
+          ),
+          if (config.hasDocumentDates) ...[
+            const SizedBox(height: 14),
+            _DocumentValidityRowBar(config: config),
+          ],
+          if (customReminders.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            _CustomRemindersSummaryBanner(
+              car: config,
+              reminders: customReminders,
+              onTap: onShowCustomReminders,
+            ),
+          ],
+          const SizedBox(height: 14),
+          FilledButton.icon(
+            onPressed: onLogOilChange,
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(52),
+            ),
+            icon: const Icon(Icons.check_circle_outline),
+            label: const Text('تم تغيير الزيت الآن'),
+          ),
+          const SizedBox(height: 4),
+          Builder(
+            builder: (buttonContext) => TextButton.icon(
+              onPressed:
+                  exporting ? null : () => onExportCalendar(buttonContext),
+              style: TextButton.styleFrom(
+                minimumSize: const Size.fromHeight(44),
+                foregroundColor: theme.colorScheme.primary,
+              ),
+              icon: exporting
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.calendar_month_outlined, size: 20),
+              label: const Text('إضافة الموعد للتقويم'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The petrol panel: odometer arc, distance and date lines, update button.
+class _NextChangePanel extends StatelessWidget {
+  const _NextChangePanel({
+    required this.config,
+    required this.status,
+    required this.onUpdateOdometer,
+  });
+
+  final OilReminderConfig config;
+  final ReminderStatus status;
+  final VoidCallback onUpdateOdometer;
+
+  @override
+  Widget build(BuildContext context) {
+    const muted = Color(0xFF9FB8B6);
+    const light = AddadColors.surface;
+    final km = status.kmRemaining;
+    final days = status.daysRemaining;
+    final dateLine = days >= 0
+        ? 'باقٍ ${arabicDays(days)} · ${ReminderCalculator.formatArabicDate(status.nextDueDate)}'
+        : 'متأخر ${arabicDays(days)} · ${ReminderCalculator.formatArabicDate(status.nextDueDate)}';
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AddadColors.petrol,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: DefaultTextStyle.merge(
+        style: const TextStyle(color: light, fontSize: 13),
         child: Column(
-          mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Row(
               children: [
-                CircleAvatar(
-                  backgroundColor: colorScheme.primaryContainer,
-                  foregroundColor: colorScheme.onPrimaryContainer,
-                  child: const Icon(Icons.directions_car),
+                const Expanded(
+                  child: Text('تغيير الزيت القادم',
+                      style: TextStyle(color: muted)),
                 ),
-                const SizedBox(width: 10),
+                StatusBadge(urgency: status.urgency),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                OdometerGauge(
+                  width: 118,
+                  height: 100,
+                  progress: status.kmProgress,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        ReminderCalculator.formatNumber(km.abs()),
+                        style: const TextStyle(
+                          fontSize: 28,
+                          fontWeight: FontWeight.w700,
+                          height: 1.1,
+                        ),
+                      ),
+                      Text(
+                        km >= 0 ? 'كم متبقية' : 'كم متأخرة',
+                        style: const TextStyle(fontSize: 12, color: muted),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        config.carName,
-                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                              fontWeight: FontWeight.bold,
+                      for (final line in <Widget>[
+                        Text(
+                          'حسب المسافة · كل ${ReminderCalculator.formatNumber(config.intervalKm)} كم',
+                          style: const TextStyle(color: muted),
+                        ),
+                        const SizedBox(height: 2),
+                        Text.rich(
+                          TextSpan(children: [
+                            TextSpan(
+                              text:
+                                  'العداد ${ReminderCalculator.formatNumber(config.currentKm)} ',
                             ),
-                      ),
-                      if (config.makeModelYearSummary.isNotEmpty &&
-                          config.makeModelYearSummary != config.carName)
+                            // Readex Pro has no arrow glyph; arrow_forward points
+                            // left in RTL, towards the target.
+                            const WidgetSpan(
+                              alignment: PlaceholderAlignment.middle,
+                              child: Icon(Icons.arrow_forward,
+                                  size: 14, color: muted),
+                            ),
+                            TextSpan(
+                              text:
+                                  ' ${ReminderCalculator.formatNumber(status.nextDueKm)}',
+                            ),
+                          ]),
+                        ),
+                        const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 10),
+                          child: Divider(height: 1, color: Color(0x24F3F6F5)),
+                        ),
                         Text(
-                          config.makeModelYearSummary,
-                          style:
-                              Theme.of(context).textTheme.bodySmall?.copyWith(
-                                    color: colorScheme.onSurfaceVariant,
-                                  ),
+                          'حسب التاريخ · كل ${config.intervalMonths} أشهر',
+                          style: const TextStyle(color: muted),
                         ),
-                      if (config.plateNumber.isNotEmpty ||
-                          config.vin.isNotEmpty)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 2),
-                          child: Text(
-                            [
-                              if (config.plateNumber.isNotEmpty)
-                                'اللوحة: ${config.plateNumber}',
-                              if (config.vin.isNotEmpty)
-                                'الشاصي: ${config.vin}',
-                            ].join(' • '),
-                            style:
-                                Theme.of(context).textTheme.bodySmall?.copyWith(
-                                      color: colorScheme.onSurfaceVariant,
-                                    ),
-                          ),
-                        ),
-                      if (totalCars > 1)
-                        Text(
-                          'بطاقة ${index + 1} من $totalCars',
-                          style:
-                              Theme.of(context).textTheme.bodySmall?.copyWith(
-                                    color: colorScheme.onSurfaceVariant,
-                                  ),
-                        ),
+                        const SizedBox(height: 2),
+                        Text(dateLine),
+                      ])
+                        line is Padding
+                            ? line
+                            : FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: AlignmentDirectional.centerStart,
+                                child: line,
+                              ),
                     ],
                   ),
-                ),
-                CarQrCodeIconButton(
-                  car: config,
-                  username: username,
-                ),
-                IconButton(
-                  tooltip: 'تعديل بيانات السيارة',
-                  onPressed: onEditCar,
-                  icon: const Icon(Icons.edit_outlined),
                 ),
               ],
             ),
-            if (oilSummary.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: colorScheme.secondaryContainer.withValues(alpha: 0.6),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.oil_barrel_outlined,
-                        size: 16,
-                        color: colorScheme.onSecondaryContainer,
-                      ),
-                      const SizedBox(width: 6),
-                      Flexible(
-                        child: Text(
-                          'الزيت: $oilSummary',
-                          overflow: TextOverflow.ellipsis,
-                          style:
-                              Theme.of(context).textTheme.bodySmall?.copyWith(
-                                    color: colorScheme.onSecondaryContainer,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                        ),
-                      ),
-                    ],
-                  ),
+            const SizedBox(height: 14),
+            OutlinedButton.icon(
+              onPressed: onUpdateOdometer,
+              style: OutlinedButton.styleFrom(
+                foregroundColor: light,
+                side: const BorderSide(color: Color(0x47F3F6F5)),
+                minimumSize: const Size.fromHeight(44),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
                 ),
               ),
-            ],
-            const SizedBox(height: 8),
-            _MetricProgressBox(
-              icon: Icons.calendar_today_outlined,
-              title: 'حسب التاريخ (كل ${config.intervalMonths} أشهر)',
-              progress: null,
-              primaryValue:
-                  'الموعد: ${ReminderCalculator.formatArabicDate(status.nextDueDate)}',
-              secondaryValue: status.daysRemaining >= 0
-                  ? 'متبقي ${status.daysRemaining} يوم'
-                  : 'متأخر بـ ${status.daysRemaining.abs()} يوم',
-              subtitle:
-                  'آخر تغيير: ${ReminderCalculator.formatArabicDate(config.lastChangeDate)}',
-              isHighlighted: status.trigger == DueTrigger.date ||
-                  status.trigger == DueTrigger.both,
-              urgency: status.daysRemaining <= 0
-                  ? ReminderUrgency.overdue
-                  : (status.daysRemaining <= config.earlyWarningDays
-                      ? ReminderUrgency.soon
-                      : ReminderUrgency.ok),
-            ),
-            const SizedBox(height: 8),
-            _MetricProgressBox(
-              icon: Icons.speed_outlined,
-              title:
-                  'حسب المسافة (كل ${ReminderCalculator.formatNumber(config.intervalKm)} كم)',
-              progress: status.kmProgress,
-              primaryValue:
-                  'المستهدف: ${ReminderCalculator.formatNumber(status.nextDueKm)} كم',
-              secondaryValue: status.kmRemaining >= 0
-                  ? 'متبقي ${ReminderCalculator.formatNumber(status.kmRemaining)} كم'
-                  : 'تجاوز بـ ${ReminderCalculator.formatNumber(status.kmRemaining.abs())} كم',
-              subtitle:
-                  'العداد الحالي: ${ReminderCalculator.formatNumber(config.currentKm)} كم',
-              isHighlighted: status.trigger == DueTrigger.mileage ||
-                  status.trigger == DueTrigger.both,
-              urgency: status.kmRemaining <= 0
-                  ? ReminderUrgency.overdue
-                  : (status.kmRemaining <= config.earlyWarningKm
-                      ? ReminderUrgency.soon
-                      : ReminderUrgency.ok),
-              actionLabel: 'تحديث قراءة العداد',
-              actionIcon: Icons.speed,
-              onAction: onUpdateOdometer,
-            ),
-            if (config.hasDocumentDates) ...[
-              const SizedBox(height: 8),
-              _DocumentValidityRowBar(config: config),
-            ],
-            if (customReminders.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              _CustomRemindersSummaryBanner(
-                car: config,
-                reminders: customReminders,
-                onTap: onShowCustomReminders,
-              ),
-            ],
-            const SizedBox(height: 10),
-            FilledButton.icon(
-              onPressed: onLogOilChange,
-              icon: const Icon(Icons.check_circle_outline),
-              label: const Text('تم تغيير الزيت الآن'),
-              style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(40),
-              ),
-            ),
-            const SizedBox(height: 6),
-            Builder(
-              builder: (buttonContext) {
-                return OutlinedButton.icon(
-                  onPressed:
-                      exporting ? null : () => onExportCalendar(buttonContext),
-                  icon: exporting
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.calendar_month_outlined),
-                  label: const Text('إضافة منبه للتقويم (.ics)'),
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size.fromHeight(38),
-                  ),
-                );
-              },
-            ),
-            const SizedBox(height: 6),
-            Text(
-              'التنبيه مجدول الساعة ${ReminderCalculator.formatTime(config.reminderHour, config.reminderMinute)}'
-              '${config.earlyWarningDays > 0 ? ' • وتنبيه مسبق قبل الموعد بـ ${config.earlyWarningDays} أيام' : ''}',
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: colorScheme.onSurfaceVariant,
-                  ),
+              icon: const Icon(Icons.speed, size: 20),
+              label: const Text('تحديث قراءة العداد'),
             ),
           ],
         ),
@@ -1107,133 +1409,135 @@ class _CarDashboardCard extends StatelessWidget {
   }
 }
 
-class _MetricProgressBox extends StatelessWidget {
-  const _MetricProgressBox({
-    required this.icon,
-    required this.title,
-    required this.progress,
-    required this.primaryValue,
-    required this.secondaryValue,
-    required this.subtitle,
-    required this.isHighlighted,
-    required this.urgency,
-    this.actionLabel,
-    this.actionIcon,
-    this.onAction,
+/// «ورشتي» shortcut under the car card, with loyalty progress.
+class _WorkshopLinkTile extends StatefulWidget {
+  const _WorkshopLinkTile({
+    super.key,
+    required this.link,
+    this.storage,
+    this.onTap,
   });
 
-  final IconData icon;
-  final String title;
-  final double? progress;
-  final String primaryValue;
-  final String secondaryValue;
-  final String subtitle;
-  final bool isHighlighted;
-  final ReminderUrgency urgency;
-  final String? actionLabel;
-  final IconData? actionIcon;
-  final VoidCallback? onAction;
+  final CustomerWorkshopLink link;
+  final WorkshopStorageService? storage;
+  final VoidCallback? onTap;
+
+  @override
+  State<_WorkshopLinkTile> createState() => _WorkshopLinkTileState();
+}
+
+class _WorkshopLinkTileState extends State<_WorkshopLinkTile> {
+  LoyaltyCardProgress? _progress;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final storage = widget.storage ?? WorkshopStorageService();
+    final rules = await storage.loadLoyaltyRules(widget.link.workshopId);
+    if (!mounted) return;
+    setState(() {
+      _progress = LoyaltyCardProgress.build(
+        rules: rules,
+        completedVisits: widget.link.visitCount,
+      );
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final barColor = switch (urgency) {
-      ReminderUrgency.ok => const Color(0xFF15804B),
-      ReminderUrgency.soon => const Color(0xFFD97706),
-      ReminderUrgency.overdue => const Color(0xFFDC2626),
-    };
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: isHighlighted
-              ? barColor.withValues(alpha: 0.5)
-              : colorScheme.outlineVariant,
-        ),
+    final theme = Theme.of(context);
+    final p = _progress;
+    final name = widget.link.workshopName;
+    return Material(
+      color: theme.brightness == Brightness.light
+          ? Colors.white
+          : theme.colorScheme.surfaceContainerHigh,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(color: theme.colorScheme.outlineVariant),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: widget.onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(
             children: [
-              Icon(icon, size: 18, color: barColor),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  title,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
+              Container(
+                width: 44,
+                height: 44,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: AddadColors.petrol,
+                  borderRadius: BorderRadius.circular(12),
                 ),
-              ),
-              Text(
-                secondaryValue,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: barColor,
-                      fontWeight: FontWeight.bold,
-                    ),
-              ),
-            ],
-          ),
-          if (progress != null) ...[
-            const SizedBox(height: 6),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(8),
-              child: LinearProgressIndicator(
-                value: progress,
-                minHeight: 7,
-                color: barColor,
-                backgroundColor: barColor.withValues(alpha: 0.15),
-              ),
-            ),
-          ],
-          const SizedBox(height: 6),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Flexible(
                 child: Text(
-                  primaryValue,
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Flexible(
-                child: Text(
-                  subtitle,
-                  textAlign: TextAlign.end,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: colorScheme.onSurfaceVariant,
-                      ),
-                ),
-              ),
-            ],
-          ),
-          if (actionLabel != null && onAction != null) ...[
-            const SizedBox(height: 8),
-            Align(
-              alignment: AlignmentDirectional.centerEnd,
-              child: FilledButton.tonalIcon(
-                onPressed: onAction,
-                icon: Icon(actionIcon ?? Icons.speed, size: 16),
-                label: Text(actionLabel!),
-                style: FilledButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 8,
+                  name.characters.first,
+                  style: const TextStyle(
+                    color: AddadColors.gold,
+                    fontSize: 19,
+                    fontWeight: FontWeight.w700,
                   ),
-                  textStyle: Theme.of(context).textTheme.labelMedium?.copyWith(
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'ورشتي · $name',
+                      style: const TextStyle(
+                        fontSize: 14,
                         fontWeight: FontWeight.w600,
                       ),
+                    ),
+                    if (p != null) ...[
+                      const SizedBox(height: 6),
+                      Row(
+                        children: [
+                          for (var i = 0; i < math.min(p.slots, 8); i++)
+                            Container(
+                              width: 10,
+                              height: 10,
+                              margin: const EdgeInsetsDirectional.only(end: 4),
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: i < p.filled ? AddadColors.gold : null,
+                                border: i < p.filled
+                                    ? null
+                                    : Border.all(
+                                        color: const Color(0xFFC9A65A),
+                                        width: 1.5,
+                                      ),
+                              ),
+                            ),
+                          const SizedBox(width: 2),
+                          Flexible(
+                            child: Text(
+                              'بقيت ${arabicVisitCount(p.remaining)} على ${p.rule.rewardSummary}',
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: Color(0xFF7A5108),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ],
                 ),
               ),
-            ),
-          ],
-        ],
+              Icon(Icons.chevron_left,
+                  color: theme.colorScheme.onSurfaceVariant),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -1246,117 +1550,103 @@ class _DocumentValidityRowBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final items = <({String tooltip, IconData icon, DateTime date})>[
+    final items = <({String title, DateTime date})>[
       if (config.insuranceExpiryDate != null)
         (
-          tooltip: 'التأمين',
-          icon: Icons.verified_user_outlined,
+          title: 'التأمين',
           date: config.insuranceExpiryDate!,
         ),
       if (config.inspectionExpiryDate != null)
         (
-          tooltip: 'الفحص الفني',
-          icon: Icons.fact_check_outlined,
+          title: 'الفحص الفني',
           date: config.inspectionExpiryDate!,
         ),
       if (config.roadStampExpiryDate != null)
         (
-          tooltip: 'دمغة الجول',
-          icon: Icons.receipt_long_outlined,
+          title: 'دمغة الجول',
           date: config.roadStampExpiryDate!,
         ),
     ];
 
-    return Row(
-      children: [
-        for (int i = 0; i < items.length; i++) ...[
-          if (i > 0) const SizedBox(width: 8),
-          Expanded(
-            child: _DocumentValidityPill(
-              tooltip: items[i].tooltip,
-              icon: items[i].icon,
-              date: items[i].date,
+    return Semantics(
+      label: 'صلاحية الوثائق',
+      container: true,
+      child: Row(
+        children: [
+          for (int i = 0; i < items.length; i++) ...[
+            if (i > 0) const SizedBox(width: 8),
+            Expanded(
+              child: _DocumentValidityPill(
+                title: items[i].title,
+                date: items[i].date,
+              ),
             ),
-          ),
+          ],
         ],
-      ],
+      ),
     );
   }
 }
 
 class _DocumentValidityPill extends StatelessWidget {
   const _DocumentValidityPill({
-    required this.tooltip,
-    required this.icon,
+    required this.title,
     required this.date,
   });
 
-  final String tooltip;
-  final IconData icon;
+  final String title;
   final DateTime date;
 
   @override
   Widget build(BuildContext context) {
     final info = ReminderCalculator.evaluateDocumentValidity(date);
+    final days = info.daysRemaining;
     final (Color bg, Color fg, String daysText) = switch (info.status) {
       DocumentExpiryStatus.valid => (
-          const Color(0xFFE7F6EE),
-          const Color(0xFF0F6B3D),
-          'باقي ${info.daysRemaining} يوم',
+          AddadColors.statusGoodBg,
+          const Color(0xFF165E3A),
+          'باقٍ ${arabicDays(days)}',
         ),
       DocumentExpiryStatus.expiringSoon => (
-          const Color(0xFFFFF4E0),
-          const Color(0xFF9A5B00),
-          info.daysRemaining == 0
-              ? 'ينتهي اليوم'
-              : 'باقي ${info.daysRemaining} يوم',
+          AddadColors.statusSoonBg,
+          AddadColors.statusSoonText,
+          days == 0 ? 'تنتهي اليوم' : 'باقٍ ${arabicDays(days)}',
         ),
       DocumentExpiryStatus.expired => (
-          const Color(0xFFFDECEC),
-          const Color(0xFFB3261E),
-          'منتهي ${info.daysRemaining.abs()} يوم',
+          AddadColors.statusLateBg,
+          const Color(0xFF9C1F18),
+          'منتهية منذ ${arabicDays(days)}',
         ),
     };
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(14),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
-            tooltip,
+            title,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: fg,
-              fontSize: 11,
-              fontWeight: FontWeight.bold,
-            ),
+            style: TextStyle(color: fg, fontSize: 12),
           ),
-          const SizedBox(height: 3),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(icon, size: 15, color: fg),
-              const SizedBox(width: 4),
-              Flexible(
-                child: Text(
-                  daysText,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: fg,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
+          const SizedBox(height: 2),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              daysText,
+              maxLines: 1,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: fg,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
               ),
-            ],
+            ),
           ),
         ],
       ),
@@ -1436,8 +1726,7 @@ class _CustomRemindersSummaryBanner extends StatelessWidget {
                 ),
               ),
             ),
-            if (onTap != null)
-              Icon(Icons.chevron_right, size: 18, color: fg),
+            if (onTap != null) Icon(Icons.chevron_right, size: 18, color: fg),
           ],
         ),
       ),
@@ -1578,7 +1867,9 @@ class _CustomReminderPopupItem extends StatelessWidget {
                   ),
             ),
           ],
-          if (onMarkCompleted != null || onEdit != null || onDelete != null) ...[
+          if (onMarkCompleted != null ||
+              onEdit != null ||
+              onDelete != null) ...[
             const SizedBox(height: 8),
             Row(
               children: [

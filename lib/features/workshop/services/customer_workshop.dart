@@ -102,10 +102,12 @@ class LoyaltyCardProgress {
   }
 }
 
-/// Arabic count of visits: «زيارة واحدة»، «زيارتان»، «3 زيارات»، «11 زيارة».
+/// Arabic count of visits; the noun agrees with the last two digits:
+/// «زيارة واحدة»، «زيارتان»، «3 زيارات»، «11 زيارة»، «105 زيارات».
 String arabicVisitCount(int n) {
   if (n == 1) return 'زيارة واحدة';
   if (n == 2) return 'زيارتان';
-  if (n >= 3 && n <= 10) return '$n زيارات';
+  final r = n % 100;
+  if (r >= 3 && r <= 10) return '$n زيارات';
   return '$n زيارة';
 }

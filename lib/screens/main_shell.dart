@@ -401,6 +401,12 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
             notificationsEnabled: _profile.notificationsEnabled,
             onUpdateReminder: _updateCustomReminder,
             onDeleteReminder: _deleteCustomReminder,
+            greetingName: _profile.displayName == const UserProfile().displayName
+                ? null
+                : _profile.displayName,
+            onOpenMyWorkshop: FeatureFlags.enableShopsTab
+                ? null
+                : () => setState(() => _tabIndex = 2),
           ),
           MyCarsScreen(
             cars: _cars,
