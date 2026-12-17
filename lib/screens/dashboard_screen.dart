@@ -1132,7 +1132,11 @@ class _CarDashboardCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final status = ReminderCalculator.evaluate(config);
+    // Shown with «تقريبي» when the owner has not updated the odometer lately.
+    final estimate = ReminderCalculator.estimateOdometer(config);
+    final status = ReminderCalculator.evaluate(
+      estimate.isEstimate ? config.copyWith(currentKm: estimate.km) : config,
+    );
     final oilSummary = ReminderCalculator.formatOilSummary(
       config.oilBrand,
       config.oilType,
@@ -1261,6 +1265,7 @@ class _CarDashboardCard extends StatelessWidget {
           const SizedBox(height: 14),
           _NextChangePanel(
             config: config,
+            estimate: estimate,
             status: status,
             onUpdateOdometer: onUpdateOdometer,
           ),
@@ -1314,11 +1319,13 @@ class _CarDashboardCard extends StatelessWidget {
 class _NextChangePanel extends StatelessWidget {
   const _NextChangePanel({
     required this.config,
+    required this.estimate,
     required this.status,
     required this.onUpdateOdometer,
   });
 
   final OilReminderConfig config;
+  final OdometerEstimate estimate;
   final ReminderStatus status;
   final VoidCallback onUpdateOdometer;
 
@@ -1371,7 +1378,10 @@ class _NextChangePanel extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        km >= 0 ? 'كم متبقية' : 'كم متأخرة',
+                        [
+                          km >= 0 ? 'كم متبقية' : 'كم متأخرة',
+                          if (estimate.isEstimate) 'تقريبي',
+                        ].join(' · '),
                         style: const TextStyle(fontSize: 12, color: muted),
                       ),
                     ],
@@ -1391,8 +1401,9 @@ class _NextChangePanel extends StatelessWidget {
                         Text.rich(
                           TextSpan(children: [
                             TextSpan(
-                              text:
-                                  'العداد ${ReminderCalculator.formatNumber(config.currentKm)} ',
+                              text: estimate.isEstimate
+                                  ? 'العداد تقريباً ${ReminderCalculator.formatNumber(estimate.km)} '
+                                  : 'العداد ${ReminderCalculator.formatNumber(config.currentKm)} ',
                             ),
                             // Readex Pro has no arrow glyph; arrow_forward points
                             // left in RTL, towards the target.

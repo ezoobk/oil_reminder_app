@@ -36,6 +36,21 @@ class DocumentValidityInfo {
   final DocumentExpiryStatus status;
 }
 
+/// Today's odometer: the latest reading, or an estimate from daily driving.
+class OdometerEstimate {
+  const OdometerEstimate({
+    required this.km,
+    this.dailyKm,
+    this.isEstimate = false,
+  });
+
+  final int km;
+  final double? dailyKm;
+
+  /// True when [km] is projected; the screen shows «تقريبي».
+  final bool isEstimate;
+}
+
 class ReminderStatus {
   const ReminderStatus({
     required this.nextDueDate,
@@ -130,6 +145,40 @@ class ReminderCalculator {
           .difference(DateTime.utc(from.year, from.month, from.day))
           .inDays;
 
+  /// Estimates today's odometer from the car's average daily driving.
+  ///
+  /// The average comes from the car's own readings: the oil changes in its
+  /// history, the last change and the latest odometer update, at least a
+  /// week apart. The latest reading is used as it is when it is under a week
+  /// old, or when the driving is unknown. Otherwise the estimate is shown with
+  /// «تقريبي» until the owner updates the odometer.
+  static OdometerEstimate estimateOdometer(
+    OilReminderConfig config, {
+    DateTime? now,
+  }) {
+    final today = _dateOnly(now ?? DateTime.now());
+    final readings = <(DateTime, int)>[
+      for (final e in config.history) (_dateOnly(e.changedAt), e.odometerKm),
+      (_dateOnly(config.lastChangeDate), config.lastChangeKm),
+      (_dateOnly(config.currentKmUpdatedAt), config.currentKm),
+    ]..sort((a, b) => a.$1.compareTo(b.$1));
+    final first = readings.first;
+    final last = readings.last;
+    final spanDays = _daysBetween(first.$1, last.$1);
+    final spanKm = last.$2 - first.$2;
+    final daily = spanDays >= 7 && spanKm > 0 ? spanKm / spanDays : null;
+
+    final staleDays = _daysBetween(_dateOnly(config.currentKmUpdatedAt), today);
+    if (daily == null || staleDays < 7) {
+      return OdometerEstimate(km: config.currentKm, dailyKm: daily);
+    }
+    return OdometerEstimate(
+      km: config.currentKm + (daily * staleDays).round(),
+      dailyKm: daily,
+      isEstimate: true,
+    );
+  }
+
   static ReminderStatus evaluate(OilReminderConfig config, {DateTime? now}) {
     final today = _dateOnly(now ?? DateTime.now());
     final lastDate = _dateOnly(config.lastChangeDate);
@@ -143,9 +192,8 @@ class ReminderCalculator {
     final distanceDriven = config.currentKm - config.lastChangeKm;
     final kmRemaining = nextDueKm - config.currentKm;
 
-    final double dateProgress = totalDays <= 0
-        ? 1.0
-        : (elapsedDays / totalDays).clamp(0.0, 1.0);
+    final double dateProgress =
+        totalDays <= 0 ? 1.0 : (elapsedDays / totalDays).clamp(0.0, 1.0);
     final double kmProgress = config.intervalKm <= 0
         ? 1.0
         : (distanceDriven / config.intervalKm).clamp(0.0, 1.0);
@@ -315,8 +363,7 @@ class ReminderCalculator {
     final plate = config.plateNumber.trim().toUpperCase();
     final vin = config.vin.trim().toUpperCase();
 
-    final canonical =
-        '$normalizedUser|$id|$make|$model|$year|$plate|$vin';
+    final canonical = '$normalizedUser|$id|$make|$model|$year|$plate|$vin';
 
     int hashA = 0x811C9DC5;
     int hashB = 0x9E3779B9;
