@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../models/oil_reminder_config.dart';
 import '../services/reminder_calculator.dart';
+import '../theme/addad_theme.dart';
 
 class HistoryScreen extends StatefulWidget {
   const HistoryScreen({
@@ -61,9 +62,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final activeFilterId = widget.cars.any((c) => c.id == _selectedCarId)
-        ? _selectedCarId
-        : null;
+    final activeFilterId =
+        widget.cars.any((c) => c.id == _selectedCarId) ? _selectedCarId : null;
 
     final entries = <({OilReminderConfig car, OilHistoryEntry entry})>[];
     for (final car in widget.cars) {
@@ -76,7 +76,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
     entries.sort((a, b) => b.entry.changedAt.compareTo(a.entry.changedAt));
 
     return Scaffold(
-      appBar: AppBar(title: const Text('سجل تغييرات الزيت')),
+      appBar: AppBar(title: const Text('سجل الصيانة')),
       body: Column(
         children: [
           if (widget.cars.length > 1)
@@ -88,7 +88,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   scrollDirection: Axis.horizontal,
                   children: [
                     ChoiceChip(
-                      label: const Text('الكل'),
+                      label: Text(
+                          'الكل (${widget.cars.fold<int>(0, (n, c) => n + c.history.length)})'),
                       selected: activeFilterId == null,
                       onSelected: (_) => setState(() => _selectedCarId = null),
                     ),
@@ -99,6 +100,15 @@ class _HistoryScreenState extends State<HistoryScreen> {
                         child: ChoiceChip(
                           label: Text(car.carName),
                           selected: activeFilterId == car.id,
+                          showCheckmark: false,
+                          selectedColor: colorScheme.primary,
+                          labelStyle: TextStyle(
+                            color: activeFilterId == car.id
+                                ? colorScheme.onPrimary
+                                : colorScheme.onSurface,
+                          ),
+                          side:
+                              activeFilterId == car.id ? BorderSide.none : null,
                           onSelected: (_) =>
                               setState(() => _selectedCarId = car.id),
                         ),
@@ -130,143 +140,234 @@ class _HistoryScreenState extends State<HistoryScreen> {
                       ),
                     ),
                   )
-                : ListView.separated(
-                    padding: const EdgeInsets.all(16),
+                : ListView.builder(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                     itemCount: entries.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 10),
-                    itemBuilder: (context, index) {
-                      final record = entries[index];
-                      final car = record.car;
-                      final item = record.entry;
-                      return Card(
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          side: BorderSide(color: colorScheme.outlineVariant),
-                        ),
-                        child: ListTile(
-                          leading: const CircleAvatar(
-                            child: Icon(Icons.oil_barrel_outlined),
-                          ),
-                          title: Row(
-                            children: [
-                              Text(
-                                '${ReminderCalculator.formatNumber(item.odometerKm)} كم',
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Flexible(
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 2,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: colorScheme.secondaryContainer,
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                  child: Text(
-                                    car.carName,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .labelSmall
-                                        ?.copyWith(
-                                          color:
-                                              colorScheme.onSecondaryContainer,
-                                        ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          subtitle: Column(
+                    itemBuilder: (context, index) => _TimelineItem(
+                      car: entries[index].car,
+                      entry: entries[index].entry,
+                      isLast: index == entries.length - 1,
+                      showCar: widget.cars.length > 1,
+                      onDelete: () => _confirmDelete(
+                        context,
+                        entries[index].car.id,
+                        entries[index].entry,
+                      ),
+                    ),
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One change on the timeline: a dot and line, then the card.
+class _TimelineItem extends StatelessWidget {
+  const _TimelineItem({
+    required this.car,
+    required this.entry,
+    required this.isLast,
+    required this.showCar,
+    required this.onDelete,
+  });
+
+  final OilReminderConfig car;
+  final OilHistoryEntry entry;
+  final bool isLast;
+  final bool showCar;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurfaceVariant;
+    final oil =
+        ReminderCalculator.formatOilSummary(entry.oilBrand, entry.oilType);
+    final filters = [
+      if (entry.oilFilterChanged) 'فلتر الزيت',
+      if (entry.airFilterChanged) 'فلتر الهواء',
+    ].join(' · ');
+    final cost = entry.costLyd;
+    final rows = <(String, String)>[
+      if (oil.isNotEmpty) ('الزيت', oil),
+      if (filters.isNotEmpty) ('الفلاتر', filters),
+      if (cost != null)
+        (
+          'التكلفة',
+          '${cost == cost.roundToDouble() ? cost.toInt() : cost} د.ل'
+        ),
+    ];
+
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            width: 20,
+            child: Column(
+              children: [
+                const SizedBox(height: 20),
+                Container(
+                  width: 12,
+                  height: 12,
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.primary,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                if (!isLast)
+                  Expanded(
+                    child: Container(
+                      width: 2,
+                      color: theme.colorScheme.outlineVariant,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(14, 10, 6, 12),
+                decoration: BoxDecoration(
+                  color: theme.brightness == Brightness.light
+                      ? Colors.white
+                      : theme.colorScheme.surfaceContainerHigh,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: theme.colorScheme.outlineVariant),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const SizedBox(height: 2),
                               Text(
-                                ReminderCalculator.formatArabicDate(
-                                  item.changedAt,
+                                '${ReminderCalculator.formatNumber(entry.odometerKm)} كم',
+                                style: const TextStyle(
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w700,
                                 ),
                               ),
-                              if (ReminderCalculator.formatOilSummary(
-                                      item.oilBrand, item.oilType)
-                                  .isNotEmpty)
-                                Text(
-                                  'الزيت: ${ReminderCalculator.formatOilSummary(item.oilBrand, item.oilType)}',
-                                ),
-                              if (item.oilFilterChanged || item.airFilterChanged)
-                                Text(
-                                  'الفلاتر: ${[
-                                    if (item.oilFilterChanged) 'فلتر الزيت',
-                                    if (item.airFilterChanged) 'فلتر الهواء',
-                                  ].join(' • ')}',
-                                ),
-                              if (item.workshopName.isNotEmpty)
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: Text(
-                                        'الورشة: ${item.workshopName}',
-                                        style: TextStyle(
-                                          color: colorScheme.primary,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                                    ),
-                                    if (item.workshopMapsUrl.isNotEmpty)
-                                      TextButton.icon(
-                                        style: TextButton.styleFrom(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 8,
-                                          ),
-                                          minimumSize: Size.zero,
-                                          tapTargetSize:
-                                              MaterialTapTargetSize.shrinkWrap,
-                                        ),
-                                        onPressed: () {
-                                          final uri = Uri.tryParse(
-                                            item.workshopMapsUrl,
-                                          );
-                                          if (uri != null) {
-                                            launchUrl(
-                                              uri,
-                                              mode: LaunchMode
-                                                  .externalApplication,
-                                            );
-                                          }
-                                        },
-                                        icon: const Icon(
-                                          Icons.location_on_outlined,
-                                          size: 16,
-                                        ),
-                                        label: const Text('الخريطة'),
-                                      ),
-                                  ],
-                                ),
-                              if (item.appliedRewardLabel.isNotEmpty)
-                                Text(
-                                  'مكافأة ولاء: ${item.appliedRewardLabel}',
-                                  style: TextStyle(
-                                    color: Colors.amber.shade900,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              if (item.notes.isNotEmpty) Text(item.notes),
+                              Text(
+                                [
+                                  ReminderCalculator.formatArabicDate(
+                                      entry.changedAt),
+                                  if (showCar) car.carName,
+                                ].join(' · '),
+                                style: TextStyle(fontSize: 12, color: muted),
+                              ),
                             ],
                           ),
-                          trailing: IconButton(
-                            tooltip: 'حذف',
-                            icon: const Icon(Icons.delete_outline),
-                            onPressed: () =>
-                                _confirmDelete(context, car.id, item),
+                        ),
+                        IconButton(
+                          tooltip: 'حذف السجل',
+                          icon: Icon(Icons.delete_outline, color: muted),
+                          onPressed: onDelete,
+                        ),
+                      ],
+                    ),
+                    if (entry.appliedRewardLabel.isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AddadColors.goldBg,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            'مكافأة ولاء: ${entry.appliedRewardLabel}',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
+                              color: Color(0xFF7A5108),
+                            ),
                           ),
                         ),
-                      );
-                    },
-                  ),
+                      ),
+                    ],
+                    for (final (label, value) in rows)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Row(
+                          children: [
+                            SizedBox(
+                              width: 64,
+                              child: Text(
+                                label,
+                                style: TextStyle(fontSize: 13, color: muted),
+                              ),
+                            ),
+                            Expanded(
+                              child: Text(
+                                value,
+                                style: const TextStyle(fontSize: 13),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    if (entry.notes.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Text(
+                          'ملاحظة: ${entry.notes}',
+                          style: TextStyle(fontSize: 13, color: muted),
+                        ),
+                      ),
+                    if (entry.workshopName.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      Divider(
+                          height: 1, color: theme.colorScheme.outlineVariant),
+                      Row(
+                        children: [
+                          Icon(Icons.storefront_outlined,
+                              size: 16, color: muted),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              entry.workshopName,
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: theme.colorScheme.primary,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ),
+                          if (entry.workshopMapsUrl.isNotEmpty)
+                            TextButton.icon(
+                              onPressed: () {
+                                final uri = Uri.tryParse(entry.workshopMapsUrl);
+                                if (uri != null) {
+                                  launchUrl(
+                                    uri,
+                                    mode: LaunchMode.externalApplication,
+                                  );
+                                }
+                              },
+                              icon: const Icon(Icons.location_on_outlined,
+                                  size: 16),
+                              label: const Text('الخريطة'),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
           ),
         ],
       ),

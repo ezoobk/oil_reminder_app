@@ -93,7 +93,7 @@ void main() {
 
     await tester.tap(historyButton);
     await tester.pumpAndSettle();
-    expect(find.text('سجل تغييرات الزيت'), findsOneWidget);
+    expect(find.text('سجل الصيانة'), findsOneWidget);
 
     await tester.tap(
       find.descendant(
@@ -234,7 +234,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('سجل تغييرات الزيت'), findsOneWidget);
+    expect(find.text('سجل الصيانة'), findsOneWidget);
     expect(find.textContaining('لا توجد تغييرات مسجلة بعد'), findsOneWidget);
   });
 
