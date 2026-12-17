@@ -1,5 +1,9 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'workshop_poster_screen.dart';
+import '../../../theme/addad_theme.dart';
+import '../../../config/feature_flags.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../models/user_settings.dart';
@@ -19,6 +23,7 @@ class WorkshopProfileScreen extends StatefulWidget {
     required this.onStaffChanged,
     required this.onThemePreferenceChanged,
     required this.onLogout,
+    this.rules = const [],
   });
 
   final WorkshopProfile workshop;
@@ -30,6 +35,9 @@ class WorkshopProfileScreen extends StatefulWidget {
   final VoidCallback onStaffChanged;
   final ValueChanged<AppThemePreference> onThemePreferenceChanged;
   final VoidCallback onLogout;
+
+  /// For the poster's loyalty offer.
+  final List<LoyaltyRule> rules;
 
   @override
   State<WorkshopProfileScreen> createState() => _WorkshopProfileScreenState();
@@ -422,203 +430,235 @@ class _WorkshopProfileScreenState extends State<WorkshopProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
     final workshop = widget.workshop;
+    final muted = colorScheme.onSurfaceVariant;
+    final card = theme.brightness == Brightness.light
+        ? Colors.white
+        : colorScheme.surfaceContainerHigh;
+
+    Widget section({required List<Widget> children}) => Container(
+          margin: const EdgeInsets.only(bottom: 14),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+          decoration: BoxDecoration(
+            color: card,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: colorScheme.outlineVariant),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: children,
+          ),
+        );
+
+    Widget row(String label, String value, {TextDirection? dir}) =>
+        ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Row(
+            children: [
+              Text(label, style: TextStyle(fontSize: 13, color: muted)),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  value.isEmpty ? '—' : value,
+                  textAlign: TextAlign.left,
+                  textDirection: dir,
+                  style: const TextStyle(fontSize: 14),
+                ),
+              ),
+            ],
+          ),
+        );
+
+    final divider = Divider(height: 1, color: colorScheme.outlineVariant);
+    final place = [
+      if (workshop.city.trim().isNotEmpty) workshop.city.trim(),
+      if (workshop.address.trim().isNotEmpty) workshop.address.trim(),
+    ].join(' · ');
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('ملف الورشة والإعدادات'),
-      ),
+      appBar: AppBar(title: const Text('الورشة')),
       body: SafeArea(
+        top: false,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
           children: [
-            Card(
-              elevation: 0,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(18),
-                side: BorderSide(color: colorScheme.outlineVariant),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      children: [
-                        WorkshopLogoAvatar(workshop: workshop, radius: 34),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                workshop.shopName,
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .titleMedium
-                                    ?.copyWith(fontWeight: FontWeight.bold),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 16),
+              child: Row(
+                children: [
+                  Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      WorkshopLogoAvatar(workshop: workshop, radius: 32),
+                      if (_isOwner)
+                        PositionedDirectional(
+                          end: -4,
+                          bottom: -4,
+                          child: Material(
+                            color: AddadColors.gold,
+                            shape: const CircleBorder(),
+                            child: IconButton(
+                              tooltip: workshop.logoBase64.isEmpty
+                                  ? 'تحميل الشعار'
+                                  : 'تغيير الشعار',
+                              iconSize: 14,
+                              constraints: const BoxConstraints.tightFor(
+                                width: 26,
+                                height: 26,
                               ),
-                              const SizedBox(height: 2),
-                              Text(
-                                'الحساب النشط: ${widget.currentAccount.profile.displayName} (@${widget.currentAccount.username})',
-                                style: Theme.of(context).textTheme.bodySmall,
+                              padding: EdgeInsets.zero,
+                              onPressed: _pickLogo,
+                              icon: const Icon(
+                                Icons.photo_camera_outlined,
+                                color: AddadColors.petrol,
                               ),
-                              if (workshop.phoneNumber.isNotEmpty)
-                                Text(
-                                  'الهاتف: ${workshop.phoneNumber}',
-                                  style: Theme.of(context).textTheme.bodySmall,
-                                ),
-                              if (workshop.city.isNotEmpty ||
-                                  workshop.address.isNotEmpty)
-                                Text(
-                                  [
-                                    if (workshop.city.isNotEmpty) workshop.city,
-                                    if (workshop.address.isNotEmpty)
-                                      workshop.address,
-                                  ].join(' • '),
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .bodySmall
-                                      ?.copyWith(
-                                        color: colorScheme.onSurfaceVariant,
-                                      ),
-                                ),
-                            ],
+                            ),
                           ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          workshop.shopName,
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700,
+                            color: colorScheme.primary,
+                          ),
+                        ),
+                        Text(
+                          '@${widget.currentAccount.username}',
+                          textDirection: TextDirection.ltr,
+                          style: TextStyle(fontSize: 13, color: muted),
                         ),
                       ],
                     ),
-                    if (_isOwner) ...[
-                      const SizedBox(height: 12),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: OutlinedButton.icon(
-                              onPressed: _pickLogo,
-                              icon: const Icon(Icons.image_outlined),
-                              label: Text(
-                                workshop.logoBase64.isEmpty
-                                    ? 'تحميل اللوقو'
-                                    : 'تغيير اللوقو',
-                              ),
-                            ),
-                          ),
-                          if (workshop.logoBase64.isNotEmpty) ...[
-                            const SizedBox(width: 8),
-                            IconButton(
-                              tooltip: 'إزالة اللوقو',
-                              onPressed: () => widget.onWorkshopUpdated(
-                                workshop.copyWith(clearLogo: true),
-                              ),
-                              icon: const Icon(Icons.delete_outline),
-                            ),
-                          ],
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: FilledButton.tonalIcon(
-                              onPressed: _openEditWorkshopDialog,
-                              icon: const Icon(Icons.edit_outlined),
-                              label: const Text('تعديل البيانات'),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                    if (workshop.hasLocation) ...[
-                      const SizedBox(height: 10),
-                      OutlinedButton.icon(
-                        onPressed: _openGoogleMaps,
-                        icon: const Icon(Icons.location_on_outlined),
-                        label: const Text('فتح موقع الورشة في Google Maps'),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                Icon(Icons.group_outlined,
-                    size: 20, color: colorScheme.primary),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    'الحسابات الفرعية للموظفين (${widget.staffAccounts.length})',
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
                   ),
-                ),
-                if (_isOwner)
-                  TextButton.icon(
-                    onPressed: _openAddStaffDialog,
-                    icon: const Icon(Icons.person_add_alt_1, size: 18),
-                    label: const Text('إضافة موظف'),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Card(
-              elevation: 0,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(18),
-                side: BorderSide(color: colorScheme.outlineVariant),
-              ),
-              child: Column(
-                children: [
-                  for (int i = 0; i < widget.staffAccounts.length; i++) ...[
-                    if (i > 0) const Divider(height: 1),
-                    ListTile(
-                      leading: CircleAvatar(
-                        child: Text(
-                          widget.staffAccounts[i].profile.avatarInitial,
-                        ),
-                      ),
-                      title: Text(widget.staffAccounts[i].profile.displayName),
-                      subtitle: Text(
-                        '@${widget.staffAccounts[i].username} • ${widget.staffAccounts[i].staffRole?.arabicLabel ?? 'موظف'}',
-                      ),
-                      trailing: _isOwner &&
-                              widget.staffAccounts[i].id !=
-                                  widget.currentAccount.id
-                          ? IconButton(
-                              tooltip: 'حذف حساب الموظف',
-                              icon: const Icon(Icons.delete_outline),
-                              onPressed: () async {
-                                await widget.storage.deleteStaffSubAccount(
-                                  widget.staffAccounts[i].id,
-                                );
-                                widget.onStaffChanged();
-                              },
-                            )
-                          : widget.staffAccounts[i].id ==
-                                  widget.currentAccount.id
-                              ? const Chip(label: Text('الحالي'))
-                              : null,
-                    ),
-                  ],
                 ],
               ),
             ),
-            const SizedBox(height: 16),
-            Card(
-              elevation: 0,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(18),
-                side: BorderSide(color: colorScheme.outlineVariant),
+            Container(
+              margin: const EdgeInsets.only(bottom: 14),
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: AddadColors.petrol,
+                borderRadius: BorderRadius.circular(20),
               ),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(6),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: QrImageView(
+                      data: workshopPosterUrl(workshop.id),
+                      size: 84,
+                      padding: EdgeInsets.zero,
+                      semanticsLabel: 'رمز QR للورشة',
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'رمز ورشتك لزبائنك',
+                          style: TextStyle(
+                            color: AddadColors.surface,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        const Text(
+                          'علّقه عند الاستقبال ليثبّت زبائنك «عدّاد».',
+                          style: TextStyle(
+                            color: Color(0xFFC9D8D6),
+                            fontSize: 12,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        FilledButton(
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size(0, 40),
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                          ),
+                          onPressed: () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => WorkshopPosterScreen(
+                                workshop: workshop,
+                                rules: widget.rules,
+                              ),
+                            ),
+                          ),
+                          child: const Text('طباعة الملصق'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            section(children: [
+              SizedBox(
+                height: 48,
+                child: Row(
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        'بيانات الورشة',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    if (_isOwner)
+                      TextButton(
+                        onPressed: _openEditWorkshopDialog,
+                        child: const Text('تعديل'),
+                      ),
+                  ],
+                ),
+              ),
+              divider,
+              row('الهاتف', workshop.phoneNumber.trim(),
+                  dir: TextDirection.ltr),
+              divider,
+              row('العنوان', place),
+              divider,
+              row('ساعات العمل', workshop.workingHours.trim()),
+              divider,
+              InkWell(
+                onTap: workshop.hasLocation ? _openGoogleMaps : null,
+                child: row(
+                  'الموقع على الخريطة',
+                  workshop.hasLocation ? 'مضاف' : 'غير مضاف',
+                ),
+              ),
+            ]),
+            if (FeatureFlags.enableStaffAccounts) _buildStaffSection(context),
+            section(children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(
-                      'مظهر التطبيق',
-                      style: Theme.of(context).textTheme.bodyLarge,
+                    const Text(
+                      'المظهر',
+                      style:
+                          TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 8),
                     SegmentedButton<AppThemePreference>(
                       segments: AppThemePreference.values
                           .map(
@@ -629,27 +669,94 @@ class _WorkshopProfileScreenState extends State<WorkshopProfileScreen> {
                           )
                           .toList(),
                       selected: {widget.themePreference},
+                      showSelectedIcon: false,
                       onSelectionChanged: (selected) {
                         if (selected.isNotEmpty) {
                           widget.onThemePreferenceChanged(selected.first);
                         }
                       },
                     ),
-                    const SizedBox(height: 14),
-                    OutlinedButton.icon(
-                      onPressed: _confirmLogout,
-                      icon: const Icon(Icons.logout),
-                      label: const Text('تسجيل الخروج / تبديل الحساب'),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: colorScheme.error,
-                      ),
-                    ),
                   ],
                 ),
               ),
+            ]),
+            OutlinedButton.icon(
+              onPressed: _confirmLogout,
+              style: OutlinedButton.styleFrom(
+                backgroundColor: card,
+                foregroundColor: const Color(0xFF9C1F18),
+                side: BorderSide(color: colorScheme.outlineVariant),
+                minimumSize: const Size.fromHeight(52),
+              ),
+              icon: const Icon(Icons.logout, size: 20),
+              label: const Text('تسجيل الخروج / تبديل الحساب'),
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildStaffSection(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'الحسابات الفرعية للموظفين (${widget.staffAccounts.length})',
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                ),
+              ),
+              if (_isOwner)
+                TextButton.icon(
+                  onPressed: _openAddStaffDialog,
+                  icon: const Icon(Icons.person_add_alt_1, size: 18),
+                  label: const Text('إضافة موظف'),
+                ),
+            ],
+          ),
+          Card(
+            elevation: 0,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(18),
+              side: BorderSide(color: colorScheme.outlineVariant),
+            ),
+            child: Column(
+              children: [
+                for (int i = 0; i < widget.staffAccounts.length; i++) ...[
+                  if (i > 0) const Divider(height: 1),
+                  ListTile(
+                    title: Text(widget.staffAccounts[i].profile.displayName),
+                    subtitle: Text(
+                      '@${widget.staffAccounts[i].username} • ${widget.staffAccounts[i].staffRole?.arabicLabel ?? 'موظف'}',
+                    ),
+                    trailing: _isOwner &&
+                            widget.staffAccounts[i].id !=
+                                widget.currentAccount.id
+                        ? IconButton(
+                            tooltip: 'حذف حساب الموظف',
+                            icon: const Icon(Icons.delete_outline),
+                            onPressed: () async {
+                              await widget.storage.deleteStaffSubAccount(
+                                widget.staffAccounts[i].id,
+                              );
+                              widget.onStaffChanged();
+                            },
+                          )
+                        : null,
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

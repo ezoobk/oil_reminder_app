@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import '../../../theme/addad_theme.dart';
 import '../models/workshop_models.dart';
 
 class WorkshopLogoAvatar extends StatelessWidget {
@@ -36,13 +37,22 @@ class WorkshopLogoAvatar extends StatelessWidget {
       );
     }
 
-    return CircleAvatar(
-      radius: radius,
-      backgroundColor: colorScheme.tertiaryContainer,
-      foregroundColor: colorScheme.onTertiaryContainer,
-      child: Icon(
-        Icons.build_circle_outlined,
-        size: radius * 1.15,
+    // No logo: the shop's initial in gold on petrol, as in the identity file.
+    return Container(
+      width: radius * 2,
+      height: radius * 2,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: AddadColors.petrol,
+        borderRadius: BorderRadius.circular(radius * 0.55),
+      ),
+      child: Text(
+        workshop.shopInitial,
+        style: TextStyle(
+          color: AddadColors.gold,
+          fontSize: radius * 0.9,
+          fontWeight: FontWeight.w700,
+        ),
       ),
     );
   }

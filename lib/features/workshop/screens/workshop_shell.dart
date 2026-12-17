@@ -303,6 +303,7 @@ class _WorkshopShellState extends State<WorkshopShell> {
             onStaffChanged: _refreshStaff,
             onThemePreferenceChanged: _updateThemePreference,
             onLogout: _handleLogout,
+            rules: _rules,
           ),
         ],
       ),
