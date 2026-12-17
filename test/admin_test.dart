@@ -17,7 +17,8 @@ void main() {
   });
 
   group('Admin RBAC & LocalAdminRepository', () {
-    test('enforces permissions for superAdmin, moderator, and support', () async {
+    test('enforces permissions for superAdmin, moderator, and support',
+        () async {
       final repo = LocalAdminRepository();
       final superLogin = await repo.login(
         username: 'super_admin',
@@ -40,9 +41,11 @@ void main() {
       final moderator = modLogin.account!;
       final support = supLogin.account!;
 
-      expect(superAdmin.hasPermission(AdminPermission.manageTeamAndSettings), isTrue);
+      expect(superAdmin.hasPermission(AdminPermission.manageTeamAndSettings),
+          isTrue);
       expect(moderator.hasPermission(AdminPermission.manageWorkshops), isTrue);
-      expect(moderator.hasPermission(AdminPermission.manageSubscriptionPlans), isFalse);
+      expect(moderator.hasPermission(AdminPermission.manageSubscriptionPlans),
+          isFalse);
       expect(support.hasPermission(AdminPermission.viewSubscriptions), isTrue);
       expect(support.hasPermission(AdminPermission.manageNews), isFalse);
 
@@ -77,7 +80,8 @@ void main() {
       );
     });
 
-    test('news CRUD updates published feed sorted by pinned then newest', () async {
+    test('news CRUD updates published feed sorted by pinned then newest',
+        () async {
       final repo = LocalAdminRepository();
       final newsService = PlatformNewsService();
       final actor = (await repo.login(
@@ -125,7 +129,8 @@ void main() {
       expect(afterDelete.any((n) => n.id == 'news-custom-1'), isFalse);
     });
 
-    test('subscription assignment, renewal, and overview stats work locally', () async {
+    test('subscription assignment, renewal, and overview stats work locally',
+        () async {
       final repo = LocalAdminRepository();
       final superAdmin = (await repo.login(
         username: 'super_admin',
@@ -166,7 +171,8 @@ void main() {
   });
 
   group('Dashboard Latest News & SuperAdminWebApp UI', () {
-    testWidgets('DashboardScreen displays published news below car cards and opens details',
+    testWidgets(
+        'DashboardScreen displays published news below car cards and opens details',
         (WidgetTester tester) async {
       final car = OilReminderConfig.initial(id: 'car-1').copyWith(
         make: 'تويوتا',
@@ -207,7 +213,8 @@ void main() {
       expect(find.text('إغلاق'), findsOneWidget);
     });
 
-    testWidgets('SuperAdminWebApp logs in and hides superAdmin-only tabs for support',
+    testWidgets(
+        'SuperAdminWebApp logs in and hides superAdmin-only tabs for support',
         (WidgetTester tester) async {
       tester.view.physicalSize = const Size(1280, 800);
       tester.view.devicePixelRatio = 1.0;
@@ -222,7 +229,8 @@ void main() {
       await tester.tap(find.text('دعم فني'));
       await tester.pumpAndSettle();
 
-      expect(find.byType(NavigationRail), findsOneWidget);
+      // The petrol sidebar from the design.
+      expect(find.text('لوحة الإدارة'), findsWidgets);
       expect(find.text('الاشتراكات والباقات'), findsOneWidget);
       expect(find.text('آخر الأخبار'), findsOneWidget);
       expect(find.text('الإدارة والتدقيق'), findsNothing);

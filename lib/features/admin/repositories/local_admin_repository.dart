@@ -140,7 +140,8 @@ class LocalAdminRepository implements AdminRepository {
             error: 'هذا الحساب الإداري موقوف حالياً',
           );
         }
-        if (PasswordHasher.verify(password, account.salt, account.passwordHash)) {
+        if (PasswordHasher.verify(
+            password, account.salt, account.passwordHash)) {
           final prefs = await SharedPreferences.getInstance();
           await prefs.setString(_activeAdminIdKey, account.id);
           return AdminAuthResult(account: account);
@@ -244,9 +245,8 @@ class LocalAdminRepository implements AdminRepository {
     final result = <AdminWorkshopSummary>[];
     for (final id in ids) {
       final profile = await _workshopStorage.loadWorkshopProfile(id);
-      final staff = accounts
-          .where((a) => a.isWorkshop && a.workshopId == id)
-          .toList();
+      final staff =
+          accounts.where((a) => a.isWorkshop && a.workshopId == id).toList();
       final rules = await _workshopStorage.loadLoyaltyRules(id);
       final records = await _workshopStorage.loadServiceRecords(id);
       final reviews = await _workshopStorage.loadWorkshopReviews(id);
@@ -524,6 +524,9 @@ class LocalAdminRepository implements AdminRepository {
     double? customPriceLyd,
     int? customDays,
     String notes = '',
+    // Recorded on the server only (SupabaseAdminRepository).
+    String paymentMethod = 'cash',
+    DateTime? paidOn,
   }) async {
     _requirePermission(actor, AdminPermission.manageWorkshopSubscriptions);
     final existing = await loadWorkshopSubscriptions();
@@ -600,7 +603,8 @@ class LocalAdminRepository implements AdminRepository {
       action: suspended ? 'إيقاف اشتراك ورشة' : 'استئناف اشتراك ورشة',
       targetType: 'workshop_subscription',
       targetId: workshopId,
-      details: suspended ? 'تم إيقاف الاشتراك مؤقتاً' : 'تم إعادة تفعيل الاشتراك',
+      details:
+          suspended ? 'تم إيقاف الاشتراك مؤقتاً' : 'تم إعادة تفعيل الاشتراك',
     );
   }
 
@@ -655,7 +659,8 @@ class LocalAdminRepository implements AdminRepository {
       final profile = await _workshopStorage.loadWorkshopProfile(id);
       final records = await _workshopStorage.loadServiceRecords(id);
       for (final r in records) {
-        items.add(AdminServiceRecordItem(record: r, workshopName: profile.shopName));
+        items.add(
+            AdminServiceRecordItem(record: r, workshopName: profile.shopName));
       }
     }
     items.sort((a, b) => b.record.servicedAt.compareTo(a.record.servicedAt));
@@ -808,8 +813,7 @@ class LocalAdminRepository implements AdminRepository {
       totalServiceRecords: totalServices,
       totalRewardsApplied: rewardsApplied,
       totalReviews: totalReviews,
-      averageRating:
-          totalReviews == 0 ? 0.0 : ratingWeightedSum / totalReviews,
+      averageRating: totalReviews == 0 ? 0.0 : ratingWeightedSum / totalReviews,
       publishedNewsCount: news.where((n) => n.isPublished).length,
       totalNewsCount: news.length,
       cityWorkshopDistribution: cityDistribution,

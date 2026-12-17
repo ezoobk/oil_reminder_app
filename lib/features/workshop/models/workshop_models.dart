@@ -24,6 +24,37 @@ enum LoyaltyTrackingScope {
   }
 }
 
+/// What a workshop did on a visit. Only oil changes move the next-change date.
+enum WorkshopServiceKind {
+  oilChange,
+  maintenance,
+  tires,
+  other;
+
+  String get arabicLabel => switch (this) {
+        WorkshopServiceKind.oilChange => 'تغيير زيت',
+        WorkshopServiceKind.maintenance => 'صيانة',
+        WorkshopServiceKind.tires => 'إطارات',
+        WorkshopServiceKind.other => 'خدمة أخرى',
+      };
+
+  /// `maintenance_logs.kind` on the server.
+  String get serverName => switch (this) {
+        WorkshopServiceKind.oilChange => 'oil_change',
+        WorkshopServiceKind.maintenance => 'maintenance',
+        WorkshopServiceKind.tires => 'tires',
+        WorkshopServiceKind.other => 'other',
+      };
+
+  bool get isOilChange => this == WorkshopServiceKind.oilChange;
+
+  static WorkshopServiceKind fromServer(String? value) =>
+      WorkshopServiceKind.values.firstWhere(
+        (k) => k.serverName == value || k.name == value,
+        orElse: () => WorkshopServiceKind.oilChange,
+      );
+}
+
 enum LoyaltyRewardType {
   percentageDiscount,
   fixedDiscount,
@@ -57,7 +88,10 @@ class WorkshopProfile {
     this.latitude,
     this.longitude,
     this.logoBase64 = '',
+    this.logoUrl = '',
     this.loyaltyTrackingScope = LoyaltyTrackingScope.perCar,
+    this.loyaltyAnyService = false,
+    this.loyaltyExpiryMonths,
     this.isCertified = true,
     required this.createdAt,
   });
@@ -74,7 +108,16 @@ class WorkshopProfile {
   final double? latitude;
   final double? longitude;
   final String logoBase64;
+
+  /// Public address of the logo in Supabase Storage (0010); '' if none.
+  final String logoUrl;
   final LoyaltyTrackingScope loyaltyTrackingScope;
+
+  /// True: any service is a loyalty visit; false: oil changes only.
+  final bool loyaltyAnyService;
+
+  /// Visits older than this many months drop off the card; null: never.
+  final int? loyaltyExpiryMonths;
   final bool isCertified;
   final DateTime createdAt;
 
@@ -144,7 +187,8 @@ class WorkshopProfile {
         city: 'طرابلس',
         address: 'طريق المطار - قرب جسر السواني',
         workingHours: 'يومياً 9:00 ص - 10:00 م',
-        description: 'خدمة تغيير زيت سريعة خلال 15 دقيقة مع فحص البطارية مجاناً',
+        description:
+            'خدمة تغيير زيت سريعة خلال 15 دقيقة مع فحص البطارية مجاناً',
         googleMapsUrl: 'https://maps.google.com/?q=32.8450,13.1680',
         latitude: 32.8450,
         longitude: 13.1680,
@@ -160,7 +204,8 @@ class WorkshopProfile {
         city: 'مصراتة',
         address: 'شارع طرابلس - مقابل سوق السيارات',
         workingHours: 'السبت - الخميس 8:30 ص - 8:00 م',
-        description: 'زيوت تخليقية بالكامل للسيارات الحديثة والهجينة وبرامج ولاء مميزة',
+        description:
+            'زيوت تخليقية بالكامل للسيارات الحديثة والهجينة وبرامج ولاء مميزة',
         googleMapsUrl: 'https://maps.google.com/?q=32.3754,15.0925',
         latitude: 32.3754,
         longitude: 15.0925,
@@ -187,7 +232,11 @@ class WorkshopProfile {
     bool clearLongitude = false,
     String? logoBase64,
     bool clearLogo = false,
+    String? logoUrl,
     LoyaltyTrackingScope? loyaltyTrackingScope,
+    bool? loyaltyAnyService,
+    int? loyaltyExpiryMonths,
+    bool clearLoyaltyExpiry = false,
     bool? isCertified,
     DateTime? createdAt,
   }) {
@@ -204,8 +253,12 @@ class WorkshopProfile {
       latitude: clearLatitude ? null : (latitude ?? this.latitude),
       longitude: clearLongitude ? null : (longitude ?? this.longitude),
       logoBase64: clearLogo ? '' : (logoBase64 ?? this.logoBase64),
-      loyaltyTrackingScope:
-          loyaltyTrackingScope ?? this.loyaltyTrackingScope,
+      logoUrl: clearLogo ? '' : (logoUrl ?? this.logoUrl),
+      loyaltyTrackingScope: loyaltyTrackingScope ?? this.loyaltyTrackingScope,
+      loyaltyAnyService: loyaltyAnyService ?? this.loyaltyAnyService,
+      loyaltyExpiryMonths: clearLoyaltyExpiry
+          ? null
+          : (loyaltyExpiryMonths ?? this.loyaltyExpiryMonths),
       isCertified: isCertified ?? this.isCertified,
       createdAt: createdAt ?? this.createdAt,
     );
@@ -224,7 +277,10 @@ class WorkshopProfile {
         'latitude': latitude,
         'longitude': longitude,
         'logoBase64': logoBase64,
+        'logoUrl': logoUrl,
         'loyaltyTrackingScope': loyaltyTrackingScope.name,
+        'loyaltyAnyService': loyaltyAnyService,
+        'loyaltyExpiryMonths': loyaltyExpiryMonths,
         'isCertified': isCertified,
         'createdAt': createdAt.toIso8601String(),
       };
@@ -247,12 +303,14 @@ class WorkshopProfile {
       latitude: (json['latitude'] as num?)?.toDouble(),
       longitude: (json['longitude'] as num?)?.toDouble(),
       logoBase64: (json['logoBase64'] as String?) ?? '',
+      logoUrl: (json['logoUrl'] as String?) ?? '',
       loyaltyTrackingScope: LoyaltyTrackingScope.fromName(
         json['loyaltyTrackingScope'] as String?,
       ),
+      loyaltyAnyService: json['loyaltyAnyService'] == true,
+      loyaltyExpiryMonths: (json['loyaltyExpiryMonths'] as num?)?.toInt(),
       isCertified: (json['isCertified'] as bool?) ?? true,
-      createdAt:
-          DateTime.tryParse((json['createdAt'] as String?) ?? '') ?? now,
+      createdAt: DateTime.tryParse((json['createdAt'] as String?) ?? '') ?? now,
     );
   }
 }
@@ -286,13 +344,15 @@ class LoyaltyRule {
     switch (rewardType) {
       case LoyaltyRewardType.percentageDiscount:
         final val = discountValue ?? 0;
-        final formatted =
-            val == val.roundToDouble() ? val.toInt().toString() : val.toString();
+        final formatted = val == val.roundToDouble()
+            ? val.toInt().toString()
+            : val.toString();
         return 'خصم $formatted%';
       case LoyaltyRewardType.fixedDiscount:
         final val = discountValue ?? 0;
-        final formatted =
-            val == val.roundToDouble() ? val.toInt().toString() : val.toString();
+        final formatted = val == val.roundToDouble()
+            ? val.toInt().toString()
+            : val.toString();
         return 'خصم $formatted د.ل';
       case LoyaltyRewardType.freeGift:
         return giftTitle.trim().isNotEmpty ? giftTitle.trim() : 'هدية مجانية';
@@ -406,8 +466,7 @@ class LoyaltyRule {
       discountValue: (json['discountValue'] as num?)?.toDouble(),
       giftTitle: ((json['giftTitle'] as String?) ?? '').trim(),
       isActive: (json['isActive'] as bool?) ?? true,
-      createdAt:
-          DateTime.tryParse((json['createdAt'] as String?) ?? '') ?? now,
+      createdAt: DateTime.tryParse((json['createdAt'] as String?) ?? '') ?? now,
     );
   }
 }
@@ -438,6 +497,7 @@ class WorkshopServiceRecord {
     required this.visitNumber,
     this.appliedRewardRuleId = '',
     this.appliedRewardLabel = '',
+    this.serviceKind = WorkshopServiceKind.oilChange,
   });
 
   final String id;
@@ -464,6 +524,7 @@ class WorkshopServiceRecord {
   final int visitNumber;
   final String appliedRewardRuleId;
   final String appliedRewardLabel;
+  final WorkshopServiceKind serviceKind;
 
   bool get hasAppliedReward => appliedRewardLabel.trim().isNotEmpty;
 
@@ -589,6 +650,7 @@ class WorkshopServiceRecord {
         'visitNumber': visitNumber,
         'appliedRewardRuleId': appliedRewardRuleId,
         'appliedRewardLabel': appliedRewardLabel,
+        'serviceKind': serviceKind.name,
       };
 
   factory WorkshopServiceRecord.fromJson(Map<String, dynamic> json) {
@@ -625,6 +687,8 @@ class WorkshopServiceRecord {
           ((json['appliedRewardRuleId'] as String?) ?? '').trim(),
       appliedRewardLabel:
           ((json['appliedRewardLabel'] as String?) ?? '').trim(),
+      serviceKind:
+          WorkshopServiceKind.fromServer(json['serviceKind'] as String?),
     );
   }
 }
@@ -750,8 +814,7 @@ class WorkshopReview {
       authorName: rawName.isNotEmpty ? rawName : 'عميل التطبيق',
       rating: ((json['rating'] as num?)?.toInt() ?? 5).clamp(1, 5),
       comment: ((json['comment'] as String?) ?? '').trim(),
-      createdAt:
-          DateTime.tryParse((json['createdAt'] as String?) ?? '') ?? now,
+      createdAt: DateTime.tryParse((json['createdAt'] as String?) ?? '') ?? now,
     );
   }
 
@@ -910,4 +973,62 @@ class CertifiedWorkshopItem {
       activeRules: activeRules ?? this.activeRules,
     );
   }
+}
+
+/// The workshop's current subscription, as the admin recorded it (0006).
+class ShopSubscription {
+  const ShopSubscription({
+    required this.planName,
+    required this.startsOn,
+    required this.expiresOn,
+    this.isSuspended = false,
+  });
+
+  final String planName;
+  final DateTime startsOn;
+  final DateTime expiresOn;
+  final bool isSuspended;
+
+  /// Days left including today; negative once it has ended.
+  int daysLeft({DateTime? now}) {
+    final t = now ?? DateTime.now();
+    final today = DateTime(t.year, t.month, t.day);
+    final end = DateTime(expiresOn.year, expiresOn.month, expiresOn.day);
+    return end.difference(today).inDays;
+  }
+
+  ShopSubscriptionStatus status({DateTime? now}) {
+    if (isSuspended) return ShopSubscriptionStatus.suspended;
+    final left = daysLeft(now: now);
+    if (left < 0) return ShopSubscriptionStatus.expired;
+    if (left <= 14) return ShopSubscriptionStatus.endingSoon;
+    return ShopSubscriptionStatus.active;
+  }
+
+  static ShopSubscription? fromRow(Map<String, dynamic>? row) {
+    if (row == null) return null;
+    final starts = DateTime.tryParse(row['starts_on'] as String? ?? '');
+    final ends = DateTime.tryParse(row['expires_on'] as String? ?? '');
+    if (starts == null || ends == null) return null;
+    return ShopSubscription(
+      planName: row['plan_name'] as String? ?? '',
+      startsOn: starts,
+      expiresOn: ends,
+      isSuspended: row['is_suspended'] == true,
+    );
+  }
+}
+
+enum ShopSubscriptionStatus {
+  active,
+  endingSoon,
+  expired,
+  suspended;
+
+  String get arabicLabel => switch (this) {
+        ShopSubscriptionStatus.active => 'نشط',
+        ShopSubscriptionStatus.endingSoon => 'ينتهي قريباً',
+        ShopSubscriptionStatus.expired => 'منتهٍ',
+        ShopSubscriptionStatus.suspended => 'موقوف',
+      };
 }

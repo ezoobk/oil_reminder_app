@@ -1,7 +1,15 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../config/feature_flags.dart';
 import '../models/oil_reminder_config.dart';
 import '../models/user_settings.dart';
+import '../features/workshop/services/customer_workshop.dart';
+import '../features/workshop/services/customer_workshop_remote.dart';
+import '../services/analytics_service.dart';
+import '../services/car_outbox.dart';
+import '../services/car_sync_service.dart';
+import '../widgets/change_workshop_sheet.dart';
 import '../services/notification_service.dart';
 import '../services/storage_service.dart';
 import 'car_form_screen.dart';
@@ -9,6 +17,7 @@ import 'custom_reminder_form_screen.dart';
 import 'dashboard_screen.dart';
 import 'history_screen.dart';
 import 'my_cars_screen.dart';
+import 'my_workshop_screen.dart';
 import 'settings_screen.dart';
 import 'shops_screen.dart';
 
@@ -19,6 +28,8 @@ class MainShell extends StatefulWidget {
     required this.onAccountUpdated,
     required this.onLoggedOut,
     this.onThemePreferenceChanged,
+    this.carSync,
+    this.workshopRemote,
   });
 
   final UserAccount account;
@@ -26,12 +37,29 @@ class MainShell extends StatefulWidget {
   final VoidCallback onLoggedOut;
   final ValueChanged<AppThemePreference>? onThemePreferenceChanged;
 
+  /// Overridden in tests.
+  final CarSyncService? carSync;
+
+  /// Overridden in tests.
+  final CustomerWorkshopRemote? workshopRemote;
+
   @override
   State<MainShell> createState() => _MainShellState();
 }
 
-class _MainShellState extends State<MainShell> {
+class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
+  static const Duration _retryDelay = Duration(seconds: 60);
+
   final StorageService _storage = StorageService();
+  late final CarSyncService _carSync = widget.carSync ?? CarSyncService();
+  late final CustomerWorkshopRemote _workshopRemote =
+      widget.workshopRemote ?? const SupabaseCustomerWorkshopRemote();
+
+  /// The cars' workshop links on the server; null in local mode or until
+  /// they are first read.
+  List<ServerWorkshopLink>? _serverLinks;
+  Timer? _retryTimer;
+  bool _hasUnsentChanges = false;
 
   late UserAccount _account;
   List<OilReminderConfig> _cars = [];
@@ -46,12 +74,108 @@ class _MainShellState extends State<MainShell> {
     super.initState();
     _account = widget.account;
     _profile = widget.account.profile;
+    WidgetsBinding.instance.addObserver(this);
     _initApp();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _retryTimer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && !_loading) _syncCars();
+  }
+
+  bool get _linksOnServer =>
+      _workshopRemote.isEnabled && CarOutbox.isServerId(_account.id);
+
+  /// Reads which workshop each car is linked to, and pending requests.
+  /// Keeps the last answer when the server cannot be reached.
+  Future<void> _refreshWorkshopLinks() async {
+    if (!_linksOnServer) return;
+    try {
+      final links = await _workshopRemote.fetchLinks();
+      if (mounted) setState(() => _serverLinks = links);
+      // The server is reachable: send reviews written offline.
+      await const PendingReviews().flush(_workshopRemote);
+    } catch (e) {
+      debugPrint('MainShell: workshop links not refreshed: $e');
+    }
+  }
+
+  CustomerWorkshopView _workshopViewFor(OilReminderConfig car) =>
+      CustomerWorkshopView.resolve(car, _serverLinks);
+
+  Future<void> _respondToChange(
+    ServerWorkshopLink pending,
+    ChangeWorkshopDecision decision,
+  ) async {
+    try {
+      await _workshopRemote.respond(
+        pending.linkId,
+        approve: decision.approve,
+        reason: decision.reason,
+      );
+    } catch (e) {
+      _showMessage('لم يُرسل قرارك. تأكد من الاتصال وحاول مرة أخرى.');
+      return;
+    }
+    await _refreshWorkshopLinks();
+    await _syncCars();
+    _showMessage(decision.approve
+        ? 'أصبحت «${pending.workshop.shopName}» ورشة سيارتك.'
+        : 'بقيت ورشتك كما هي.');
+  }
+
+  /// Sends local changes and shows cars changed on another device. Retries on
+  /// its own while something is still waiting to be sent.
+  Future<void> _syncCars() async {
+    if (!_carSync.isEnabledFor(_account.id)) return;
+    _retryTimer?.cancel();
+    final result = await _carSync.sync(
+      _account.id,
+      // A form or dialog is open over this screen: merge on the next sync.
+      canMerge: () => mounted && (ModalRoute.of(context)?.isCurrent ?? true),
+    );
+    if (!mounted) return;
+    if (result.reachedServer) {
+      unawaited(_refreshWorkshopLinks());
+      unawaited(AnalyticsService.instance.logDueReminders(_cars));
+    }
+    final merged = result.mergedCars;
+    final selectedId =
+        _selectedCarIndex < _cars.length ? _cars[_selectedCarIndex].id : null;
+    setState(() {
+      _hasUnsentChanges = result.pendingCount > 0;
+      if (merged != null) {
+        _cars = merged;
+        final index = merged.indexWhere((car) => car.id == selectedId);
+        _selectedCarIndex = index < 0 ? 0 : index;
+      }
+    });
+    if (result.pendingCount > 0 || !result.reachedServer) {
+      _retryTimer?.cancel();
+      _retryTimer = Timer(_retryDelay, _syncCars);
+    }
+    if (merged != null) await _rescheduleNotifications(cars: merged);
   }
 
   Future<void> _initApp() async {
     try {
-      final cars = await _storage.loadCars(accountId: _account.id);
+      await _carSync.prepare(_account.id);
+      var cars = await _storage.loadCars(accountId: _account.id);
+      if (cars.isEmpty && _carSync.isEnabledFor(_account.id)) {
+        // New phone or reinstall: wait briefly for the cars on the server
+        // instead of showing an empty garage.
+        await _carSync
+            .sync(_account.id)
+            .timeout(const Duration(seconds: 8), onTimeout: CarSyncResult.new);
+        cars = await _storage.loadCars(accountId: _account.id);
+      }
       final profile = await _storage.loadUserProfile(accountId: _account.id);
       final customReminders = await _storage.loadCustomReminders(
         cars: cars,
@@ -75,6 +199,7 @@ class _MainShellState extends State<MainShell> {
         customReminders: customReminders,
         notificationsEnabled: profile.notificationsEnabled,
       );
+      unawaited(_syncCars());
     } catch (_) {
       if (!mounted) return;
       setState(() {
@@ -102,7 +227,11 @@ class _MainShellState extends State<MainShell> {
     );
   }
 
-  Future<void> _saveAndReschedule(List<OilReminderConfig> updatedCars) async {
+  Future<void> _saveAndReschedule(
+    List<OilReminderConfig> updatedCars, {
+    Set<String> deletedCarIds = const {},
+    Set<String> deletedEntryIds = const {},
+  }) async {
     setState(() {
       _cars = updatedCars;
       if (_cars.isEmpty) {
@@ -111,7 +240,13 @@ class _MainShellState extends State<MainShell> {
         _selectedCarIndex = _cars.length - 1;
       }
     });
-    await _storage.saveCars(updatedCars, accountId: _account.id);
+    await _storage.saveCars(
+      updatedCars,
+      accountId: _account.id,
+      deletedCarIds: deletedCarIds,
+      deletedEntryIds: deletedEntryIds,
+    );
+    unawaited(_syncCars());
     await _rescheduleNotifications(cars: updatedCars);
   }
 
@@ -141,6 +276,11 @@ class _MainShellState extends State<MainShell> {
   }
 
   Future<void> _handleLogout() async {
+    _retryTimer?.cancel();
+    // Unsent changes stay queued on this phone if this does not finish.
+    await _carSync
+        .sync(_account.id, canMerge: () => false)
+        .timeout(const Duration(seconds: 5), onTimeout: CarSyncResult.new);
     await _rescheduleNotifications(
       cars: const [],
       customReminders: const [],
@@ -200,7 +340,12 @@ class _MainShellState extends State<MainShell> {
 
   Future<void> _openEditCar(OilReminderConfig car) async {
     final edited = await Navigator.of(context).push<OilReminderConfig>(
-      MaterialPageRoute(builder: (_) => CarFormScreen(initialCar: car)),
+      MaterialPageRoute(
+        builder: (_) => CarFormScreen(
+          initialCar: car,
+          onDelete: () => _deleteCar(car),
+        ),
+      ),
     );
     if (edited == null) return;
 
@@ -230,7 +375,7 @@ class _MainShellState extends State<MainShell> {
         else if (!reminder.usesMileage)
           reminder.copyWith(clearCarId: true),
     ];
-    await _saveAndReschedule(updatedCars);
+    await _saveAndReschedule(updatedCars, deletedCarIds: {car.id});
     if (hadLinkedReminders) {
       await _saveCustomReminders(updatedReminders);
     }
@@ -249,7 +394,7 @@ class _MainShellState extends State<MainShell> {
         else
           car,
     ];
-    await _saveAndReschedule(updatedCars);
+    await _saveAndReschedule(updatedCars, deletedEntryIds: {entryId});
   }
 
   Future<void> _openHistory() async {
@@ -288,6 +433,22 @@ class _MainShellState extends State<MainShell> {
     }
 
     return Scaffold(
+      persistentFooterButtons: _hasUnsentChanges
+          ? const [
+              Row(
+                children: [
+                  Icon(Icons.cloud_upload_outlined, size: 18),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'تغييراتك محفوظة على الهاتف، وسنرفعها تلقائياً عند توفر الاتصال',
+                      style: TextStyle(fontSize: 13),
+                    ),
+                  ),
+                ],
+              ),
+            ]
+          : null,
       body: IndexedStack(
         index: _tabIndex,
         children: [
@@ -305,13 +466,20 @@ class _MainShellState extends State<MainShell> {
             notificationsEnabled: _profile.notificationsEnabled,
             onUpdateReminder: _updateCustomReminder,
             onDeleteReminder: _deleteCustomReminder,
+            greetingName:
+                _profile.displayName == const UserProfile().displayName
+                    ? null
+                    : _profile.displayName,
+            onOpenMyWorkshop: FeatureFlags.enableShopsTab
+                ? null
+                : () => setState(() => _tabIndex = 2),
+            workshopViewFor: _workshopViewFor,
           ),
           MyCarsScreen(
             cars: _cars,
             username: _account.username,
             onAddCar: _openAddCar,
             onEditCar: _openEditCar,
-            onDeleteCar: _deleteCar,
             onOpenHistory: _openHistory,
             onAddCustomReminder: _openAddCustomReminder,
             onSelectCar: (index) {
@@ -324,6 +492,19 @@ class _MainShellState extends State<MainShell> {
           if (FeatureFlags.enableShopsTab)
             ShopsScreen(
               currentAccount: _account,
+            )
+          else
+            MyWorkshopScreen(
+              cars: _cars,
+              account: _account,
+              selectedIndex: _selectedCarIndex,
+              onSelectedIndexChanged: (index) {
+                setState(() => _selectedCarIndex = index);
+              },
+              onOpenHistory: _openHistory,
+              viewFor: _workshopViewFor,
+              onRespondToChange: _respondToChange,
+              reviewRemote: _linksOnServer ? _workshopRemote : null,
             ),
           SettingsScreen(
             profile: _profile,
@@ -338,24 +519,30 @@ class _MainShellState extends State<MainShell> {
         onDestinationSelected: (index) {
           setState(() => _tabIndex = index);
         },
-        destinations: [
-          const NavigationDestination(
+        destinations: const [
+          NavigationDestination(
             icon: Icon(Icons.home_outlined),
             selectedIcon: Icon(Icons.home),
             label: 'الرئيسية',
           ),
-          const NavigationDestination(
+          NavigationDestination(
             icon: Icon(Icons.directions_car_outlined),
             selectedIcon: Icon(Icons.directions_car),
-            label: 'سيارتي',
+            label: 'سياراتي',
           ),
           if (FeatureFlags.enableShopsTab)
-            const NavigationDestination(
+            NavigationDestination(
               icon: Icon(Icons.storefront_outlined),
               selectedIcon: Icon(Icons.storefront),
               label: 'المحلات',
+            )
+          else
+            NavigationDestination(
+              icon: Icon(Icons.handshake_outlined),
+              selectedIcon: Icon(Icons.handshake),
+              label: 'ورشتي',
             ),
-          const NavigationDestination(
+          NavigationDestination(
             icon: Icon(Icons.settings_outlined),
             selectedIcon: Icon(Icons.settings),
             label: 'الإعدادات',

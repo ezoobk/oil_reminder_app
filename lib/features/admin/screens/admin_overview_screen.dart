@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../theme/addad_theme.dart';
 import '../../../services/reminder_calculator.dart';
 import '../models/admin_models.dart';
 import '../repositories/admin_repository.dart';
@@ -8,10 +9,14 @@ class AdminOverviewScreen extends StatefulWidget {
     super.key,
     required this.repository,
     required this.actor,
+    this.onOpenSection,
   });
 
   final AdminRepository repository;
   final AdminAccount actor;
+
+  /// Opens another section of the panel (by its id, e.g. `workshops`).
+  final ValueChanged<String>? onOpenSection;
 
   @override
   State<AdminOverviewScreen> createState() => _AdminOverviewScreenState();
@@ -56,7 +61,8 @@ class _AdminOverviewScreenState extends State<AdminOverviewScreen> {
       _KpiData(
         title: 'الورش والمراكز',
         value: '${s.totalWorkshops}',
-        subtitle: 'معتمدة: ${s.certifiedWorkshops} | طاقم: ${s.totalWorkshopStaff}',
+        subtitle:
+            'معتمدة: ${s.certifiedWorkshops} | طاقم: ${s.totalWorkshopStaff}',
         icon: Icons.store_mall_directory_outlined,
         color: Colors.teal,
       ),
@@ -98,21 +104,58 @@ class _AdminOverviewScreenState extends State<AdminOverviewScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 12,
+              runSpacing: 8,
               children: [
                 Text(
-                  'ملخص المنصة',
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
+                  'النظرة العامة',
+                  style: TextStyle(
+                    fontSize: 26,
+                    fontWeight: FontWeight.w700,
+                    color: colorScheme.primary,
+                  ),
                 ),
-                const Spacer(),
-                OutlinedButton.icon(
-                  onPressed: _load,
-                  icon: const Icon(Icons.refresh, size: 18),
-                  label: const Text('تحديث البيانات'),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AddadColors.goldBg,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: const Text(
+                        'مرحلة التجربة الميدانية',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF7A5108),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    IconButton(
+                      tooltip: 'تحديث البيانات',
+                      onPressed: _load,
+                      icon: const Icon(Icons.refresh),
+                    ),
+                  ],
                 ),
               ],
+            ),
+            const SizedBox(height: 16),
+            _ActionCards(
+              pendingWorkshops:
+                  (s.pilotMetrics?['workshops_pending'] as num?)?.toInt() ??
+                      (s.totalWorkshops - s.certifiedWorkshops),
+              expiringSubscriptions: s.expiringSubscriptions,
+              onOpenSection: widget.onOpenSection,
             ),
             const SizedBox(height: 16),
             LayoutBuilder(
@@ -137,6 +180,10 @@ class _AdminOverviewScreenState extends State<AdminOverviewScreen> {
                 );
               },
             ),
+            if (s.pilotMetrics != null) ...[
+              const SizedBox(height: 20),
+              _PilotGatesCard(metrics: s.pilotMetrics!),
+            ],
             const SizedBox(height: 20),
             LayoutBuilder(
               builder: (context, constraints) {
@@ -200,56 +247,193 @@ class _KpiCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return Card(
-      elevation: 0,
-      shape: RoundedRectangleBorder(
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
         borderRadius: BorderRadius.circular(18),
-        side: BorderSide(color: colorScheme.outlineVariant),
+        border: Border.all(color: theme.colorScheme.outlineVariant),
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(18),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: data.color.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Icon(data.icon, color: data.color, size: 28),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  data.title,
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  data.value,
+                  style: TextStyle(
+                    fontSize: 28,
+                    fontWeight: FontWeight.w700,
+                    color: theme.colorScheme.primary,
+                  ),
+                ),
+                Text(
+                  data.subtitle,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    data.title,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: colorScheme.onSurfaceVariant,
+          ),
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: const Color(0xFFE0EBEA),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(data.icon, color: AddadColors.petrol, size: 22),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// «بانتظار إجراءك»: what the admin should act on now.
+class _ActionCards extends StatelessWidget {
+  const _ActionCards({
+    required this.pendingWorkshops,
+    required this.expiringSubscriptions,
+    this.onOpenSection,
+  });
+
+  final int pendingWorkshops;
+  final int expiringSubscriptions;
+  final ValueChanged<String>? onOpenSection;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    Widget card({
+      required String title,
+      required String subtitle,
+      required String action,
+      required String section,
+      required bool strong,
+      Color? actionColor,
+    }) =>
+        SizedBox(
+          width: 300,
+          child: Material(
+            color: strong ? AddadColors.petrol : Colors.white,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(18),
+              side: strong
+                  ? BorderSide.none
+                  : BorderSide(color: theme.colorScheme.outlineVariant),
+            ),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(18),
+              onTap:
+                  onOpenSection == null ? null : () => onOpenSection!(section),
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            title,
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                              color: strong ? AddadColors.surface : null,
+                            ),
+                          ),
+                          Text(
+                            subtitle,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: strong
+                                  ? const Color(0xFF9FB8B6)
+                                  : theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (strong)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
                         ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    data.value,
-                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                          fontWeight: FontWeight.bold,
+                        decoration: BoxDecoration(
+                          color: AddadColors.gold,
+                          borderRadius: BorderRadius.circular(10),
                         ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    data.subtitle,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: colorScheme.onSurfaceVariant,
+                        child: Text(
+                          action,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: AddadColors.petrol,
+                          ),
                         ),
-                  ),
-                ],
+                      )
+                    else
+                      Text(
+                        action,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: actionColor,
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ),
-          ],
+          ),
+        );
+
+    final cards = [
+      if (pendingWorkshops > 0)
+        card(
+          title: pendingWorkshops == 1
+              ? 'طلب ورشة جديد'
+              : '$pendingWorkshops طلبات ورش جديدة',
+          subtitle: 'بانتظار المراجعة والتفعيل',
+          action: 'مراجعة',
+          section: 'workshops',
+          strong: true,
         ),
-      ),
+      if (expiringSubscriptions > 0)
+        card(
+          title: '$expiringSubscriptions اشتراك ينتهي قريباً',
+          subtitle: 'تواصل قبل الانقطاع',
+          action: 'عرض',
+          section: 'subscriptions',
+          strong: false,
+          actionColor: AddadColors.statusSoonText,
+        ),
+    ];
+    if (cards.isEmpty) {
+      return Text(
+        'لا شيء بانتظار إجراءك الآن.',
+        style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
+      );
+    }
+    return Semantics(
+      label: 'بانتظار إجراءك',
+      container: true,
+      child: Wrap(spacing: 12, runSpacing: 12, children: cards),
     );
   }
 }
@@ -367,6 +551,112 @@ class _RecentAuditCard extends StatelessWidget {
                   ),
                 );
               }),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The launch plan's decision gates, measured on the server.
+class _PilotGatesCard extends StatelessWidget {
+  const _PilotGatesCard({required this.metrics});
+
+  final Map<String, dynamic> metrics;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    int n(String k) => (metrics[k] as num?)?.toInt() ?? 0;
+    final customers = n('customers');
+    final updated = n('customers_updated_odometer_30d');
+    final perWorkshop = [
+      for (final e in (metrics['customers_per_workshop'] as List? ?? const []))
+        (e as Map).cast<String, dynamic>(),
+    ];
+    Widget gate(String label, String value, String target, bool met) =>
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: Icon(
+            met ? Icons.check_circle : Icons.radio_button_unchecked,
+            color: met ? AddadColors.statusGood : theme.colorScheme.outline,
+          ),
+          title: Text(label),
+          subtitle: Text('الهدف: $target'),
+          trailing: Text(
+            value,
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        );
+    return Card(
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(color: theme.colorScheme.outlineVariant),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'مؤشرات التجربة (بوابات القرار)',
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 8),
+            gate(
+              'ورش بانتظار التفعيل',
+              '${n('workshops_pending')}',
+              'تُراجع خلال يوم',
+              n('workshops_pending') == 0,
+            ),
+            gate(
+              'ورش دفعت اشتراكاً',
+              '${n('paying_workshops')}',
+              'ورشتان على الأقل (الأسبوع 12)',
+              n('paying_workshops') >= 2,
+            ),
+            gate(
+              'زبائن حدّثوا العداد في آخر 30 يوماً',
+              customers == 0 ? '—' : '$updated من $customers',
+              'نصف الزبائن على الأقل',
+              customers > 0 && updated * 2 >= customers,
+            ),
+            gate(
+              'عادوا لورشتهم خلال 14 يوماً من التذكير',
+              n('reminded_cars') == 0
+                  ? '—'
+                  : '${(n('reminded_cars_returned') * 100 / n('reminded_cars')).round()}٪',
+              '20٪ على الأقل من المستحقين',
+              n('reminded_cars') > 0 &&
+                  n('reminded_cars_returned') * 5 >= n('reminded_cars'),
+            ),
+            gate(
+              'ورش لديها 20 زبوناً أو أكثر',
+              '${perWorkshop.where((w) => ((w['customers'] as num?) ?? 0) >= 20).length}',
+              '3 ورش (الأسبوع 8)',
+              perWorkshop
+                      .where((w) => ((w['customers'] as num?) ?? 0) >= 20)
+                      .length >=
+                  3,
+            ),
+            if (perWorkshop.isNotEmpty) ...[
+              const Divider(),
+              for (final w in perWorkshop)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Row(
+                    children: [
+                      Expanded(child: Text('${w['workshop']}')),
+                      Text('${w['customers']} زبون'),
+                    ],
+                  ),
+                ),
+            ],
           ],
         ),
       ),

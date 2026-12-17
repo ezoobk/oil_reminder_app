@@ -145,7 +145,8 @@ class _AdminNewsScreenState extends State<AdminNewsScreen> {
                           contentPadding: EdgeInsets.zero,
                           title: const Text('نشر في رئيسية المستخدمين'),
                           value: isPublished,
-                          onChanged: (v) => setDialogState(() => isPublished = v),
+                          onChanged: (v) =>
+                              setDialogState(() => isPublished = v),
                         ),
                         SwitchListTile(
                           contentPadding: EdgeInsets.zero,
@@ -345,7 +346,8 @@ class _AdminNewsScreenState extends State<AdminNewsScreen> {
                                                     VisualDensity.compact,
                                               ),
                                             Text(
-                                              ReminderCalculator.formatArabicDate(
+                                              ReminderCalculator
+                                                  .formatArabicDate(
                                                 item.publishedAt,
                                               ),
                                               style: Theme.of(context)
@@ -434,7 +436,8 @@ class _AdminNewsScreenState extends State<AdminNewsScreen> {
                                           tooltip: 'حذف',
                                           color: colorScheme.error,
                                           onPressed: () => _confirmDelete(item),
-                                          icon: const Icon(Icons.delete_outline),
+                                          icon:
+                                              const Icon(Icons.delete_outline),
                                         ),
                                       ],
                                     ),

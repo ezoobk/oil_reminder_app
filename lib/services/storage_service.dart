@@ -5,6 +5,7 @@ import '../config/feature_flags.dart';
 import '../config/supabase_config.dart';
 import '../models/oil_reminder_config.dart';
 import '../models/user_settings.dart';
+import 'car_outbox.dart';
 
 class AuthResult {
   const AuthResult({this.account, this.error});
@@ -146,7 +147,8 @@ class StorageService {
     final accounts = await loadAccounts();
     for (final account in accounts) {
       if (account.username == normalized) {
-        if (PasswordHasher.verify(password, account.salt, account.passwordHash)) {
+        if (PasswordHasher.verify(
+            password, account.salt, account.passwordHash)) {
           if (expectedRole != null && account.role != expectedRole) {
             return AuthResult(
               error: expectedRole == AccountRole.workshop
@@ -340,15 +342,60 @@ class StorageService {
     return [];
   }
 
+  /// Saves [cars] on the device and queues the changes for the server.
+  /// Deletions must be named in [deletedCarIds] and [deletedEntryIds].
   Future<void> saveCars(
     List<OilReminderConfig> cars, {
     String? accountId,
+    Set<String> deletedCarIds = const {},
+    Set<String> deletedEntryIds = const {},
   }) async {
     final resolvedAccountId = await _resolveAccountId(accountId);
     final prefs = await SharedPreferences.getInstance();
-    final encoded = jsonEncode(cars.map((car) => car.toJson()).toList());
-    await prefs.setString(_carsKeyFor(resolvedAccountId), encoded);
+    await CarOutbox.synchronized(() async {
+      // Server accounts have UUID ids; local-only accounts are never synced.
+      if (CarOutbox.isServerId(resolvedAccountId)) {
+        await CarOutbox.recordChanges(
+          prefs,
+          accountId: resolvedAccountId,
+          before: readCars(prefs, resolvedAccountId),
+          after: cars,
+          deletedCarIds: deletedCarIds,
+          deletedEntryIds: deletedEntryIds,
+        );
+      }
+      await writeCars(prefs, resolvedAccountId, cars);
+    });
   }
+
+  /// Stored cars as they are, with no demo seeding.
+  List<OilReminderConfig> readCars(SharedPreferences prefs, String accountId) {
+    final raw = prefs.getString(_carsKeyFor(accountId));
+    if (raw == null || raw.isEmpty) return [];
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is List) {
+        return decoded
+            .whereType<Map<String, dynamic>>()
+            .map(OilReminderConfig.fromJson)
+            .toList();
+      }
+    } catch (_) {
+      // Malformed JSON is treated as no cars.
+    }
+    return [];
+  }
+
+  /// Writes cars without queueing them for the server (used by the sync merge).
+  Future<void> writeCars(
+    SharedPreferences prefs,
+    String accountId,
+    List<OilReminderConfig> cars,
+  ) =>
+      prefs.setString(
+        _carsKeyFor(accountId),
+        jsonEncode(cars.map((car) => car.toJson()).toList()),
+      );
 
   Future<UserProfile> loadUserProfile({String? accountId}) async {
     final resolvedAccountId = await _resolveAccountId(accountId);
@@ -400,8 +447,7 @@ class StorageService {
 
     if (FeatureFlags.enableDemoShortcuts &&
         resolvedAccountId == UserAccount.demoId) {
-      final resolvedCars =
-          cars ?? await loadCars(accountId: resolvedAccountId);
+      final resolvedCars = cars ?? await loadCars(accountId: resolvedAccountId);
       final initial = CustomReminder.defaultSamples(cars: resolvedCars);
       await saveCustomReminders(initial, accountId: resolvedAccountId);
       return initial;

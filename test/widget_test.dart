@@ -8,7 +8,7 @@ import 'package:oil_reminder_app/screens/dashboard_screen.dart';
 import 'package:oil_reminder_app/screens/history_screen.dart';
 import 'package:oil_reminder_app/screens/settings_screen.dart';
 import 'package:oil_reminder_app/services/reminder_calculator.dart';
-import 'package:oil_reminder_app/widgets/car_qr_code_widget.dart';
+import 'package:oil_reminder_app/widgets/addad_brand.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -18,6 +18,11 @@ Future<void> _loginWithDemo(WidgetTester tester) async {
   await tester.tap(find.text('الدخول بالحساب التجريبي'));
   await tester.pumpAndSettle();
 }
+
+/// The home pager's "car X of Y" indicator.
+Finder _pagerAt(int index, int total) => find.byWidgetPredicate(
+      (w) => w is Semantics && w.properties.label == 'السيارة $index من $total',
+    );
 
 Widget _wrapWithMaterialApp(Widget child) {
   return MaterialApp(
@@ -46,7 +51,7 @@ void main() {
     expect(find.byType(NavigationBar), findsOneWidget);
     final myCarsTab = find.descendant(
       of: find.byType(NavigationBar),
-      matching: find.text('سيارتي'),
+      matching: find.text('سياراتي'),
     );
     final historyTab = find.descendant(
       of: find.byType(NavigationBar),
@@ -66,11 +71,11 @@ void main() {
     expect(myCarsTab, findsOneWidget);
     expect(historyTab, findsNothing);
     expect(settingsTab, findsOneWidget);
-    expect(find.text('لوحة التحكم'), findsOneWidget);
+    expect(find.text('عدّاد'), findsOneWidget);
 
     await tester.tap(myCarsTab);
     await tester.pumpAndSettle();
-    expect(find.text('إضافة سيارة جديدة'), findsOneWidget);
+    expect(find.text('إضافة سيارة'), findsOneWidget);
 
     // History button is located in MyCarsScreen top-left AppBar actions (in RTL).
     final historyButton = find.descendant(
@@ -79,7 +84,7 @@ void main() {
     );
     expect(historyButton, findsOneWidget);
     final titleCenter = tester.getCenter(
-      find.descendant(of: find.byType(AppBar), matching: find.text('سيارتي')),
+      find.descendant(of: find.byType(AppBar), matching: find.text('سياراتي')),
     );
     final buttonCenter = tester.getCenter(historyButton);
     expect(buttonCenter.dx, lessThan(titleCenter.dx));
@@ -87,7 +92,7 @@ void main() {
 
     await tester.tap(historyButton);
     await tester.pumpAndSettle();
-    expect(find.text('سجل تغييرات الزيت'), findsOneWidget);
+    expect(find.text('سجل الصيانة'), findsOneWidget);
 
     await tester.tap(
       find.descendant(
@@ -99,7 +104,7 @@ void main() {
 
     await tester.tap(settingsTab);
     await tester.pumpAndSettle();
-    expect(find.text('حساب المستخدم'), findsOneWidget);
+    expect(find.text('تعديل بيانات الحساب'), findsOneWidget);
     expect(
       find.descendant(
         of: find.byType(SettingsScreen),
@@ -118,12 +123,12 @@ void main() {
     await tester.tap(
       find.descendant(
         of: find.byType(NavigationBar),
-        matching: find.text('سيارتي'),
+        matching: find.text('سياراتي'),
       ),
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('إضافة سيارة جديدة'));
+    await tester.tap(find.text('إضافة سيارة'));
     await tester.pumpAndSettle();
 
     expect(find.text('إضافة سيارة جديدة'), findsOneWidget);
@@ -183,12 +188,12 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(PageView), findsOneWidget);
-    expect(find.text('بطاقة 3 من 3'), findsOneWidget);
+    expect(_pagerAt(3, 3), findsOneWidget);
 
-    await tester.drag(find.byType(PageView), const Offset(400, 0));
+    await tester.drag(find.byType(PageView), const Offset(-600, 0));
     await tester.pumpAndSettle();
 
-    expect(find.text('بطاقة 2 من 3'), findsOneWidget);
+    expect(_pagerAt(2, 3), findsOneWidget);
   });
 
   testWidgets('CarFormScreen supports editing an existing car',
@@ -228,7 +233,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('سجل تغييرات الزيت'), findsOneWidget);
+    expect(find.text('سجل الصيانة'), findsOneWidget);
     expect(find.textContaining('لا توجد تغييرات مسجلة بعد'), findsOneWidget);
   });
 
@@ -250,24 +255,15 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Only the mileage box has a progress bar; the date box does not.
-    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    // The next-change panel: odometer arc, distance and date lines, status
+    // word, and the odometer button inside the panel.
+    expect(find.byType(OdometerGauge), findsOneWidget);
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+    expect(find.text('تغيير الزيت القادم'), findsOneWidget);
+    expect(find.byType(StatusBadge), findsOneWidget);
+    expect(find.textContaining('حسب المسافة'), findsOneWidget);
     expect(find.textContaining('حسب التاريخ'), findsOneWidget);
-    expect(find.textContaining('الموعد:'), findsOneWidget);
-    expect(find.textContaining('آخر تغيير:'), findsOneWidget);
-
-    // The update odometer button is rendered inside the mileage metric box.
-    final mileageBox = find.ancestor(
-      of: find.byType(LinearProgressIndicator),
-      matching: find.byType(Container),
-    );
-    expect(
-      find.descendant(
-        of: mileageBox.first,
-        matching: find.text('تحديث قراءة العداد'),
-      ),
-      findsOneWidget,
-    );
+    expect(find.text('تحديث قراءة العداد'), findsOneWidget);
   });
 
   testWidgets(
@@ -303,7 +299,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Confirming without choosing viscosity triggers required validation.
-    await tester.tap(find.text('تأكيد وإعادة ضبط المنبه'));
+    await tester.tap(find.text('حفظ وإعادة ضبط المنبه'));
     await tester.pumpAndSettle();
     expect(find.text('يرجى اختيار نوع / لزوجة الزيت'), findsOneWidget);
 
@@ -329,7 +325,7 @@ void main() {
     await tester.tap(find.text('فلتر الهواء'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('تأكيد وإعادة ضبط المنبه'));
+    await tester.tap(find.text('حفظ وإعادة ضبط المنبه'));
     await tester.pumpAndSettle();
 
     expect(currentCar.oilBrand, 'موبيل 1 (Mobil 1)');
@@ -367,7 +363,8 @@ void main() {
             body: Center(
               child: ElevatedButton(
                 onPressed: () async {
-                  savedCar = await Navigator.of(context).push<OilReminderConfig>(
+                  savedCar =
+                      await Navigator.of(context).push<OilReminderConfig>(
                     MaterialPageRoute(builder: (_) => const CarFormScreen()),
                   );
                 },
@@ -406,7 +403,8 @@ void main() {
     );
 
     // Fill mandatory make, model, and year.
-    await tester.ensureVisible(find.byType(DropdownButtonFormField<String>).first);
+    await tester
+        .ensureVisible(find.byType(DropdownButtonFormField<String>).first);
     await tester.tap(find.byType(DropdownButtonFormField<String>).first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('هيونداي (Hyundai)').last);
@@ -437,8 +435,16 @@ void main() {
       'kmhd84lf8pu123456',
     );
 
+    // Close the keyboard, or the focused field keeps scrolling back into view.
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+
     // Pick validity dates for التأمين, الفحص الفني, and دمغة الجول.
-    for (final label in ['صلاحية التأمين', 'صلاحية الفحص الفني', 'صلاحية دمغة الجول']) {
+    for (final label in [
+      'صلاحية التأمين',
+      'صلاحية الفحص الفني',
+      'صلاحية دمغة الجول'
+    ]) {
       await tester.ensureVisible(find.text(label));
       await tester.pumpAndSettle();
       await tester.tap(find.text(label));
@@ -505,13 +511,14 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('اللوحة: 1234 أ ب'), findsOneWidget);
-    expect(find.textContaining('الشاصي: JTDBU4EE9A9123456'), findsOneWidget);
+    // The plate is shown; the VIN only when there is no plate.
+    expect(find.text('اللوحة 1234 أ ب'), findsOneWidget);
+    expect(find.textContaining('JTDBU4EE9A9123456'), findsNothing);
 
     // Hero status banner and trigger label are removed; only oil type remains.
     expect(find.text('زيت السيارة بحالة جيدة'), findsNothing);
     expect(find.textContaining('المؤشر الأقرب'), findsNothing);
-    expect(find.text('الزيت: 5W-30'), findsOneWidget);
+    expect(find.text('5W-30'), findsOneWidget);
 
     // Card itself has no inner SingleChildScrollView inside PageView.
     expect(
@@ -529,32 +536,27 @@ void main() {
     expect(find.text('الفحص الفني'), findsOneWidget);
     expect(find.text('دمغة الجول'), findsOneWidget);
 
-    final insuranceIcon = find.byIcon(Icons.verified_user_outlined);
-    final inspectionIcon = find.byIcon(Icons.fact_check_outlined);
-    final stampIcon = find.byIcon(Icons.receipt_long_outlined);
-    expect(insuranceIcon, findsOneWidget);
-    expect(inspectionIcon, findsOneWidget);
-    expect(stampIcon, findsOneWidget);
-    expect(find.text('باقي 60 يوم'), findsOneWidget);
-    expect(find.text('باقي 10 يوم'), findsOneWidget);
-    expect(find.text('منتهي 5 يوم'), findsOneWidget);
+    expect(find.text('باقٍ 60 يوماً'), findsOneWidget);
+    expect(find.text('باقٍ 10 أيام'), findsOneWidget);
+    expect(find.text('منتهية منذ 5 أيام'), findsOneWidget);
 
-    final titleY = tester.getCenter(find.text('التأمين')).dy;
-    final iconY = tester.getCenter(insuranceIcon).dy;
-    expect(titleY, lessThan(iconY));
-
-    final y1 = tester.getCenter(insuranceIcon).dy;
-    final y2 = tester.getCenter(inspectionIcon).dy;
-    final y3 = tester.getCenter(stampIcon).dy;
+    // Title above the days, and the three tiles on one row.
+    expect(
+      tester.getCenter(find.text('التأمين')).dy,
+      lessThan(tester.getCenter(find.text('باقٍ 60 يوماً')).dy),
+    );
+    final y1 = tester.getCenter(find.text('التأمين')).dy;
+    final y2 = tester.getCenter(find.text('الفحص الفني')).dy;
+    final y3 = tester.getCenter(find.text('دمغة الجول')).dy;
     expect((y1 - y2).abs(), lessThan(2.0));
     expect((y2 - y3).abs(), lessThan(2.0));
 
     // QR code is NOT displayed inline on the card; a small icon button opens
     // and enlarges it in a dialog containing username, car ID, and details.
     expect(find.byType(QrImageView), findsNothing);
-    expect(find.byType(CarQrCodeIconButton), findsOneWidget);
+    expect(find.byTooltip('عرض رمز QR للسيارة'), findsOneWidget);
 
-    await tester.tap(find.byType(CarQrCodeIconButton));
+    await tester.tap(find.byTooltip('عرض رمز QR للسيارة'));
     await tester.pumpAndSettle();
 
     expect(find.byType(AlertDialog), findsOneWidget);
@@ -563,7 +565,8 @@ void main() {
     expect(find.textContaining('@demo'), findsOneWidget);
     expect(find.textContaining(car.id), findsOneWidget);
     expect(
-      find.text(ReminderCalculator.buildCarQrCodeIdentifier(car, username: 'demo')),
+      find.text(
+          ReminderCalculator.buildCarQrCodeIdentifier(car, username: 'demo')),
       findsOneWidget,
     );
 
@@ -600,7 +603,7 @@ void main() {
     );
 
     // Customize user account.
-    await tester.tap(find.text('تخصيص بيانات الحساب'));
+    await tester.tap(find.text('تعديل بيانات الحساب'));
     await tester.pumpAndSettle();
 
     await tester.enterText(
@@ -628,16 +631,16 @@ void main() {
     await tester.tap(
       find.descendant(
         of: find.byType(NavigationBar),
-        matching: find.text('سيارتي'),
+        matching: find.text('سياراتي'),
       ),
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('إضافة منبه مخصص'), findsWidgets);
+    expect(find.byTooltip('إضافة منبه مخصص'), findsWidgets);
 
     // Add a mileage-only custom reminder from the first car card.
-    await tester.ensureVisible(find.text('إضافة منبه مخصص').first);
-    await tester.tap(find.text('إضافة منبه مخصص').first);
+    await tester.ensureVisible(find.byTooltip('إضافة منبه مخصص').first);
+    await tester.tap(find.byTooltip('إضافة منبه مخصص').first);
     await tester.pumpAndSettle();
 
     await tester.enterText(
@@ -668,8 +671,8 @@ void main() {
     await tester.pumpAndSettle();
 
     // Add a date-only custom reminder from the first car card.
-    await tester.ensureVisible(find.text('إضافة منبه مخصص').first);
-    await tester.tap(find.text('إضافة منبه مخصص').first);
+    await tester.ensureVisible(find.byTooltip('إضافة منبه مخصص').first);
+    await tester.tap(find.byTooltip('إضافة منبه مخصص').first);
     await tester.pumpAndSettle();
 
     await tester.enterText(
@@ -691,8 +694,8 @@ void main() {
     await tester.pumpAndSettle();
 
     // Add a combined (both) custom reminder from the first car card.
-    await tester.ensureVisible(find.text('إضافة منبه مخصص').first);
-    await tester.tap(find.text('إضافة منبه مخصص').first);
+    await tester.ensureVisible(find.byTooltip('إضافة منبه مخصص').first);
+    await tester.tap(find.byTooltip('إضافة منبه مخصص').first);
     await tester.pumpAndSettle();
 
     await tester.enterText(
@@ -769,7 +772,7 @@ void main() {
     await _loginWithDemo(tester);
 
     // Dashboard starts with 2 default cars and an active custom reminder banner.
-    expect(find.text('بطاقة 1 من 2'), findsOneWidget);
+    expect(_pagerAt(1, 2), findsOneWidget);
     expect(find.text('تويوتا (Toyota) كامري 2023'), findsWidgets);
     expect(find.text('منبهات مخصصة نشطة: 1'), findsOneWidget);
 
@@ -782,11 +785,11 @@ void main() {
     await tester.pumpAndSettle();
 
     // Switch to the second default car.
-    await tester.ensureVisible(find.byTooltip('السيارة التالية'));
+    await tester.ensureVisible(find.byType(PageView));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('السيارة التالية'));
+    await tester.drag(find.byType(PageView), const Offset(600, 0));
     await tester.pumpAndSettle();
-    expect(find.text('بطاقة 2 من 2'), findsOneWidget);
+    expect(_pagerAt(2, 2), findsOneWidget);
     expect(find.text('هيونداي (Hyundai) إلنترا 2021'), findsWidgets);
     expect(find.text('منبهات مخصصة: 1 يقترب موعده'), findsOneWidget);
 
@@ -802,7 +805,7 @@ void main() {
     await tester.tap(
       find.descendant(
         of: find.byType(NavigationBar),
-        matching: find.text('سيارتي'),
+        matching: find.text('سياراتي'),
       ),
     );
     await tester.pumpAndSettle();
@@ -837,7 +840,8 @@ void main() {
             body: Center(
               child: ElevatedButton(
                 onPressed: () async {
-                  savedCar = await Navigator.of(context).push<OilReminderConfig>(
+                  savedCar =
+                      await Navigator.of(context).push<OilReminderConfig>(
                     MaterialPageRoute(builder: (_) => const CarFormScreen()),
                   );
                 },
@@ -867,7 +871,8 @@ void main() {
     );
 
     // Enter only VIN (leave license plate empty).
-    await tester.ensureVisible(find.widgetWithText(TextFormField, 'رقم الشاصي'));
+    await tester
+        .ensureVisible(find.widgetWithText(TextFormField, 'رقم الشاصي'));
     await tester.enterText(
       find.widgetWithText(TextFormField, 'رقم الشاصي'),
       '3N1CN7AP9FL123456',
@@ -895,13 +900,13 @@ void main() {
     await tester.tap(
       find.descendant(
         of: find.byType(NavigationBar),
-        matching: find.text('سيارتي'),
+        matching: find.text('سياراتي'),
       ),
     );
     await tester.pumpAndSettle();
 
     expect(find.byType(QrImageView), findsNothing);
-    expect(find.byType(CarQrCodeIconButton), findsWidgets);
+    expect(find.byTooltip('عرض رمز QR للسيارة'), findsWidgets);
   });
 
   testWidgets(
@@ -914,8 +919,10 @@ void main() {
     expect(find.text('تسجيل الدخول'), findsWidgets);
     expect(find.text('الدخول بالحساب التجريبي'), findsOneWidget);
 
-    // Switch to Create Account tab.
-    await tester.tap(find.text('حساب جديد'));
+    // Switch to Create Account.
+    await tester.ensureVisible(find.text('إنشاء حساب جديد'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('إنشاء حساب جديد'));
     await tester.pumpAndSettle();
 
     await tester.enterText(
@@ -941,7 +948,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // New user starts with an isolated empty dashboard.
-    expect(find.text('لا توجد سيارات في لوحة التحكم'), findsOneWidget);
+    expect(find.text('أضف سيارتك الأولى'), findsOneWidget);
 
     // Settings displays @omar99 and allows logging out.
     await tester.tap(
@@ -975,6 +982,6 @@ void main() {
     // Back on AuthScreen, log in with Demo account and see seeded cars.
     expect(find.text('الدخول بالحساب التجريبي'), findsOneWidget);
     await _loginWithDemo(tester);
-    expect(find.text('بطاقة 1 من 2'), findsOneWidget);
+    expect(_pagerAt(1, 2), findsOneWidget);
   });
 }

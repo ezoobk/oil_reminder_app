@@ -28,7 +28,8 @@ void main() {
   });
 
   group('WorkshopStorageService Certified Shops & Reviews', () {
-    test('seeds certified workshops with reviews and excludes uncertified shops',
+    test(
+        'seeds certified workshops with reviews and excludes uncertified shops',
         () async {
       final storage = StorageService();
       final workshopStorage = WorkshopStorageService(storage: storage);
@@ -108,7 +109,9 @@ void main() {
       );
       expect(updatedSubmit, hasLength(initialCount + 1));
       expect(
-        updatedSubmit.firstWhere((r) => r.authorAccountId == 'acc-customer-1').rating,
+        updatedSubmit
+            .firstWhere((r) => r.authorAccountId == 'acc-customer-1')
+            .rating,
         5,
       );
 
@@ -121,7 +124,7 @@ void main() {
   });
 
   group('ShopsScreen & ShopDetailsScreen Widget Tests', () {
-    testWidgets('Regular user navigates to المحلات tab and views certified shops',
+    testWidgets('Shops directory is hidden: the customer sees ورشتي instead',
         (WidgetTester tester) async {
       await tester.pumpWidget(const OilReminderApp());
       await tester.pumpAndSettle();
@@ -130,26 +133,15 @@ void main() {
       await tester.tap(find.text('الدخول بالحساب التجريبي'));
       await tester.pumpAndSettle();
 
-      final shopsTab = find.descendant(
-        of: find.byType(NavigationBar),
-        matching: find.text('المحلات'),
+      final nav = find.byType(NavigationBar);
+      expect(
+        find.descendant(of: nav, matching: find.text('المحلات')),
+        findsNothing,
       );
-      expect(shopsTab, findsOneWidget);
-
-      await tester.tap(shopsTab);
-      await tester.pumpAndSettle();
-
-      expect(find.text('المحلات المعتمدة'), findsOneWidget);
-      expect(find.text('مركز الأمانة للزيوت والصيانة السريعة'), findsOneWidget);
-      expect(find.text('معتمد'), findsWidgets);
-      expect(find.text('الموقع الجغرافي'), findsWidgets);
-
-      await tester.scrollUntilVisible(
-        find.text('مركز النخبة لتغيير الزيوت'),
-        200,
-        scrollable: find.byType(Scrollable).last,
+      expect(
+        find.descendant(of: nav, matching: find.text('ورشتي')),
+        findsOneWidget,
       );
-      expect(find.text('مركز النخبة لتغيير الزيوت'), findsOneWidget);
     });
 
     testWidgets(

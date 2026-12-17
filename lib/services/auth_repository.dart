@@ -130,7 +130,8 @@ class AuthRepository {
     );
     if (!result.isSuccess) return AuthResult(error: result.error);
 
-    final account = await _ensureLocalMirror(result.profile!, seedLoyalty: true);
+    final account =
+        await _ensureLocalMirror(result.profile!, seedLoyalty: true);
     await _storage.setActiveAccountId(account.id);
     AnalyticsService.instance.trackUserSignedUp(userId: account.id, city: city);
     return AuthResult(account: account);
@@ -172,9 +173,8 @@ class AuthRepository {
       profile: mirrored,
       role: profile.role,
       workshopId: profile.workshopId,
-      staffRole: profile.role == AccountRole.workshop
-          ? WorkshopStaffRole.owner
-          : null,
+      staffRole:
+          profile.role == AccountRole.workshop ? WorkshopStaffRole.owner : null,
       createdAt: existing?.createdAt ?? DateTime.now(),
     );
     await _storage.upsertAccount(account);
@@ -196,7 +196,8 @@ class AuthRepository {
       await _workshopStorage.saveWorkshopProfile(
         WorkshopProfile(
           id: workshopId,
-          shopName: profile.shopName.isNotEmpty ? profile.shopName : local.shopName,
+          shopName:
+              profile.shopName.isNotEmpty ? profile.shopName : local.shopName,
           ownerName: profile.displayName,
           phoneNumber: profile.phone,
           city: profile.city,
