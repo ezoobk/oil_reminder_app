@@ -907,8 +907,10 @@ void main() {
     expect(find.text('تسجيل الدخول'), findsWidgets);
     expect(find.text('الدخول بالحساب التجريبي'), findsOneWidget);
 
-    // Switch to Create Account tab.
-    await tester.tap(find.text('حساب جديد'));
+    // Switch to Create Account.
+    await tester.ensureVisible(find.text('إنشاء حساب جديد'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('إنشاء حساب جديد'));
     await tester.pumpAndSettle();
 
     await tester.enterText(

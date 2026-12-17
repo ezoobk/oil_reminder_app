@@ -263,7 +263,7 @@ void main() {
         await tester.pumpAndSettle();
 
         // Switch from Customer portal to Workshop portal.
-        await tester.tap(find.text('الورش ومراكز الزيوت'));
+        await tester.tap(find.text('ورشة أو مركز زيوت'));
         await tester.pumpAndSettle();
         expect(find.text('بوابة الورش ومراكز الزيوت'), findsOneWidget);
 
