@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../services/remote_auth_service.dart';
 import '../widgets/change_password_dialog.dart';
+import '../widgets/delete_account_dialog.dart';
 import '../config/app_info.dart';
 import '../theme/addad_theme.dart';
 import '../models/user_settings.dart';
@@ -13,12 +14,16 @@ class SettingsScreen extends StatefulWidget {
     this.username = '',
     required this.onProfileChanged,
     this.onLogout,
+    this.onAccountDeleted,
   });
 
   final UserProfile profile;
   final String username;
   final ValueChanged<UserProfile> onProfileChanged;
   final VoidCallback? onLogout;
+
+  /// Called once the account was deleted on the server.
+  final VoidCallback? onAccountDeleted;
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -401,6 +406,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                 ),
               ),
+              if (widget.onAccountDeleted != null)
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TextButton(
+                    style: TextButton.styleFrom(
+                      foregroundColor: AddadColors.statusLate,
+                    ),
+                    onPressed: () async {
+                      final deleted = await showDeleteAccountDialog(
+                        context,
+                        username: widget.username,
+                      );
+                      if (deleted) widget.onAccountDeleted!();
+                    },
+                    child: const Text('حذف الحساب'),
+                  ),
+                ),
             ],
             if (widget.onLogout != null) ...[
               const SizedBox(height: 14),

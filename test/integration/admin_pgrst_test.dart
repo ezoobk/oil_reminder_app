@@ -137,4 +137,21 @@ void main() {
     expect(users.map((u) => u.account.username), contains('cust_one'));
     expect(users.map((u) => u.account.username), isNot(contains('boss')));
   }, skip: skip);
+
+  // Last of both files: it deletes the seeded customer.
+  test('the customer deletes their account; nobody else is touched', () async {
+    final custToken = env['ADDAD_CUST_TOKEN'];
+    if (custToken == null) return;
+    final usersBefore = await repo.loadUsers();
+    final res =
+        await SupabaseClient(url!, 'anon', accessToken: () async => custToken)
+            .rpc('delete_my_account');
+    expect((res as Map)['deleted'], isTrue);
+    final usersAfter = await repo.loadUsers();
+    expect(usersAfter, hasLength(usersBefore.length - 1));
+    expect(
+        usersAfter.map((u) => u.account.username), isNot(contains('cust_one')));
+    // Both workshops are still there.
+    expect(await repo.loadWorkshops(), hasLength(2));
+  }, skip: skip);
 }

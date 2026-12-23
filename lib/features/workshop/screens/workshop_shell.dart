@@ -422,6 +422,16 @@ class _WorkshopShellState extends State<WorkshopShell>
     widget.onAccountUpdated(updatedAccount);
   }
 
+  /// The workshop account is gone on the server; this phone forgets it too.
+  Future<void> _handleAccountDeleted() async {
+    await _accountStorage.purgeAccountData(
+      _account.id,
+      workshopId: _workshopId,
+    );
+    if (!mounted) return;
+    widget.onLoggedOut();
+  }
+
   Future<void> _handleLogout() async {
     await _accountStorage.logout();
     if (!mounted) return;
@@ -510,6 +520,7 @@ class _WorkshopShellState extends State<WorkshopShell>
             rules: _rules,
             onServer: _onServer,
             subscription: _subscription,
+            onAccountDeleted: _handleAccountDeleted,
           ),
         ],
       ),

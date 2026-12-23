@@ -9,6 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../models/user_settings.dart';
 import '../../../services/reminder_calculator.dart';
 import '../../../widgets/change_password_dialog.dart';
+import '../../../widgets/delete_account_dialog.dart';
 import '../models/workshop_models.dart';
 import '../services/workshop_storage_service.dart';
 import '../widgets/workshop_logo_avatar.dart';
@@ -28,6 +29,7 @@ class WorkshopProfileScreen extends StatefulWidget {
     this.rules = const [],
     this.onServer = false,
     this.subscription,
+    this.onAccountDeleted,
   });
 
   final WorkshopProfile workshop;
@@ -48,6 +50,9 @@ class WorkshopProfileScreen extends StatefulWidget {
 
   /// The admin-recorded subscription; null when none (or not read).
   final ShopSubscription? subscription;
+
+  /// Called once the workshop account was deleted on the server.
+  final VoidCallback? onAccountDeleted;
 
   @override
   State<WorkshopProfileScreen> createState() => _WorkshopProfileScreenState();
@@ -687,6 +692,27 @@ class _WorkshopProfileScreenState extends State<WorkshopProfileScreen> {
                   ),
                 ),
               ]),
+            if (widget.onServer && _isOwner && widget.onAccountDeleted != null)
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 14),
+                  child: TextButton(
+                    style: TextButton.styleFrom(
+                      foregroundColor: AddadColors.statusLate,
+                    ),
+                    onPressed: () async {
+                      final deleted = await showDeleteAccountDialog(
+                        context,
+                        username: widget.currentAccount.username,
+                        workshopId: widget.workshop.id,
+                      );
+                      if (deleted) widget.onAccountDeleted!();
+                    },
+                    child: const Text('حذف حساب الورشة'),
+                  ),
+                ),
+              ),
             if (FeatureFlags.enableStaffAccounts) _buildStaffSection(context),
             section(children: [
               Padding(

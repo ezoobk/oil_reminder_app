@@ -196,6 +196,63 @@ class RemoteAuthService {
     }
   }
 
+  /// Deletes the signed-in account for good: checks [password], removes the
+  /// user's photos (and the workshop's logo) from Storage, then the account
+  /// and all its rows on the server (migration 0012). Returns an Arabic
+  /// error, or null when the account is gone.
+  Future<String?> deleteMyAccount({
+    required String username,
+    required String password,
+    String? workshopId,
+  }) async {
+    try {
+      await _client.auth.signInWithPassword(
+        email: emailFor(username),
+        password: password,
+      );
+    } on AuthException {
+      return 'كلمة المرور غير صحيحة';
+    } catch (e) {
+      debugPrint('RemoteAuthService.deleteMyAccount (check) failed: $e');
+      return 'تعذّر الاتصال بالخادم، تحقق من الإنترنت';
+    }
+    final uid = _client.auth.currentUser?.id;
+    if (uid == null) return 'تعذّر التحقق من الحساب. حاول مرة أخرى';
+    try {
+      await _removeFolder('car-photos', uid);
+      if (workshopId != null && workshopId.isNotEmpty) {
+        await _removeFolder('workshop-logos', workshopId);
+      }
+      await _client.rpc('delete_my_account');
+    } on PostgrestException catch (e) {
+      debugPrint('RemoteAuthService.deleteMyAccount failed: ${e.message}');
+      return 'تعذّر حذف الحساب. حاول مرة أخرى أو راسل الدعم';
+    } catch (e) {
+      debugPrint('RemoteAuthService.deleteMyAccount failed: $e');
+      return 'تعذّر الاتصال بالخادم، تحقق من الإنترنت';
+    }
+    await signOut();
+    return null;
+  }
+
+  /// Removes every file under [folder] in [bucket], a page at a time.
+  Future<void> _removeFolder(String bucket, String folder) async {
+    final store = _client.storage.from(bucket);
+    while (true) {
+      final files = await store.list(
+        path: folder,
+        searchOptions: const SearchOptions(limit: 100),
+      );
+      final names = [
+        for (final f in files)
+          if (f.id != null) '$folder/${f.name}',
+      ];
+      if (names.isEmpty) return;
+      await store.remove(names);
+      if (files.length < 100) return;
+    }
+  }
+
   Future<RemoteProfile?> fetchCurrentProfile() async {
     final user = _client.auth.currentUser;
     if (user == null) return null;

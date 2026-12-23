@@ -291,6 +291,26 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     widget.onLoggedOut();
   }
 
+  /// The account is gone on the server: nothing queued is sent, and this
+  /// phone forgets it too.
+  Future<void> _handleAccountDeleted() async {
+    _retryTimer?.cancel();
+    await _rescheduleNotifications(
+      cars: const [],
+      customReminders: const [],
+      notificationsEnabled: false,
+    );
+    await _storage.purgeAccountData(_account.id);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('حُذف حسابك وكل بياناته.'),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+    widget.onLoggedOut();
+  }
+
   Future<void> _addCustomReminder(CustomReminder reminder) async {
     await _saveCustomReminders([reminder, ..._customReminders]);
     _showMessage('تمت إضافة المنبه "${reminder.title}"');
@@ -511,6 +531,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
             username: _account.username,
             onProfileChanged: _saveProfile,
             onLogout: _handleLogout,
+            onAccountDeleted: _handleAccountDeleted,
           ),
         ],
       ),

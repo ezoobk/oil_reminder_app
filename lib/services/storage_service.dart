@@ -273,6 +273,24 @@ class StorageService {
     await _saveAccountsList(prefs, next);
   }
 
+  /// After the account was deleted on the server: removes it and everything
+  /// kept for it on this phone (cars, reminders, queued changes, and the
+  /// workshop's data when [workshopId] is given).
+  Future<void> purgeAccountData(String accountId, {String? workshopId}) async {
+    await deleteAccount(accountId);
+    final prefs = await SharedPreferences.getInstance();
+    final ids = [
+      accountId,
+      if (workshopId != null && workshopId.isNotEmpty) workshopId
+    ];
+    for (final key in prefs.getKeys().toList()) {
+      if (ids.any(key.contains)) await prefs.remove(key);
+    }
+    if (prefs.getString(_activeAccountIdKey) == accountId) {
+      await setActiveAccountId(null);
+    }
+  }
+
   Future<void> updateAccount(UserAccount updated) async {
     final accounts = await loadAccounts();
     final next = [
