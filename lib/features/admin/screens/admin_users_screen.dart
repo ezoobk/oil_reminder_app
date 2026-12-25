@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/temporary_password_dialog.dart';
 import '../../../models/user_settings.dart';
 import '../../../services/reminder_calculator.dart';
 import '../models/admin_models.dart';
@@ -250,6 +251,24 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                                       child: Text(
                                         u.isSuspended ? 'فك التجميد' : 'تجميد',
                                       ),
+                                    ),
+                                  ],
+                                  if (_canSuspend && !acc.isDemo) ...[
+                                    const SizedBox(width: 4),
+                                    IconButton(
+                                      tooltip: 'كلمة مرور مؤقتة',
+                                      onPressed: () =>
+                                          showTemporaryPasswordDialog(
+                                        context,
+                                        username: acc.username,
+                                        onSet: (pw) => widget.repository
+                                            .setTemporaryPassword(
+                                          accountId: acc.id,
+                                          password: pw,
+                                          actor: widget.actor,
+                                        ),
+                                      ),
+                                      icon: const Icon(Icons.key_outlined),
                                     ),
                                   ],
                                   if (_canDelete && !acc.isDemo) ...[

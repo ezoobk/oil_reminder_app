@@ -6,6 +6,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:oil_reminder_app/features/admin/models/admin_models.dart';
+import 'package:oil_reminder_app/features/admin/repositories/admin_repository.dart';
 import 'package:oil_reminder_app/features/admin/repositories/supabase_admin_repository.dart';
 import 'package:oil_reminder_app/features/workshop/models/workshop_models.dart'
     show ShopSubscriptionStatus;
@@ -136,6 +137,25 @@ void main() {
     final users = await repo.loadUsers();
     expect(users.map((u) => u.account.username), contains('cust_one'));
     expect(users.map((u) => u.account.username), isNot(contains('boss')));
+  }, skip: skip);
+
+  test('a temporary password is set for a customer, not for nonsense',
+      () async {
+    final cust = (await repo.loadUsers())
+        .singleWhere((u) => u.account.username == 'cust_one');
+    await repo.setTemporaryPassword(
+      accountId: cust.account.id,
+      password: 'addad-2345-abcd',
+      actor: actor,
+    );
+    await expectLater(
+      repo.setTemporaryPassword(
+        accountId: cust.account.id,
+        password: 'short',
+        actor: actor,
+      ),
+      throwsA(isA<AdminPermissionException>()),
+    );
   }, skip: skip);
 
   // Last of both files: it deletes the seeded customer.

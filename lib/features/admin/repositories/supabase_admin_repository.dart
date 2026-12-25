@@ -303,6 +303,31 @@ class SupabaseAdminRepository implements AdminRepository {
   }) =>
       throw _deferred;
 
+  @override
+  Future<void> setTemporaryPassword({
+    required String accountId,
+    required String password,
+    required AdminAccount actor,
+  }) async {
+    try {
+      await _client.rpc('admin_set_password', params: {
+        'p_user_id': accountId,
+        'p_password': password,
+      });
+    } on PostgrestException catch (e) {
+      throw AdminPermissionException(switch (e.message) {
+        final m when m.contains('admin_only') => 'هذه العملية للمدير فقط.',
+        final m when m.contains('weak_password') =>
+          'كلمة المرور 8 أحرف على الأقل.',
+        final m when m.contains('user_not_found') =>
+          'لم نجد هذا المستخدم، أو هو حساب مدير.',
+        final m when m.contains('admin_set_password') =>
+          'شغّل الترحيل 0013_admin_password_reset.sql أولاً.',
+        _ => 'تعذّر تعيين كلمة المرور: ${e.message}',
+      });
+    }
+  }
+
   // ------------------------------------------------------------------
   // Plans, subscriptions, payments
   // ------------------------------------------------------------------

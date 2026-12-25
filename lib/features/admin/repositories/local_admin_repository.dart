@@ -374,6 +374,16 @@ class LocalAdminRepository implements AdminRepository {
   }
 
   @override
+  Future<void> setTemporaryPassword({
+    required String accountId,
+    required String password,
+    required AdminAccount actor,
+  }) async =>
+      throw const AdminPermissionException(
+        'كلمة المرور المؤقتة تعمل مع الحسابات على الخادم فقط.',
+      );
+
+  @override
   Future<void> deleteUser({
     required String accountId,
     required AdminAccount actor,

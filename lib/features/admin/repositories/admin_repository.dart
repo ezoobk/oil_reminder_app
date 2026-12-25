@@ -91,6 +91,14 @@ abstract class AdminRepository {
     required AdminAccount actor,
   });
 
+  /// Sets a temporary password for someone who forgot theirs (they call
+  /// the admin; accounts have no real email). Ends their open sessions.
+  Future<void> setTemporaryPassword({
+    required String accountId,
+    required String password,
+    required AdminAccount actor,
+  });
+
   Future<List<SubscriptionPlan>> loadPlans();
   Future<void> savePlan({
     required SubscriptionPlan plan,
