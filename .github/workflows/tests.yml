@@ -2,9 +2,10 @@
 # rules on a real Postgres 16, and the notify function's message logic.
 name: Tests
 
+# Pushes to main, and every pull request (the PR branch is tested there).
 on:
   push:
-    branches: [claude/my-workshop-tab, main]
+    branches: [main]
   pull_request:
 
 permissions:
