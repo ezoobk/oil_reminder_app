@@ -130,7 +130,8 @@ class RemoteAuthService {
       return RemoteAuthResult(error: _mapAuthError(e));
     } catch (e) {
       debugPrint('RemoteAuthService.signUp failed: $e');
-      return const RemoteAuthResult(error: 'تعذّر الاتصال بالخادم، تحقق من الإنترنت');
+      return const RemoteAuthResult(
+          error: 'تعذّر الاتصال بالخادم، تحقق من الإنترنت');
     }
   }
 
@@ -140,7 +141,8 @@ class RemoteAuthService {
   }) async {
     final normalized = UserAccount.normalizeUsername(username);
     if (normalized.isEmpty || password.isEmpty) {
-      return const RemoteAuthResult(error: 'يرجى إدخال اسم المستخدم وكلمة المرور');
+      return const RemoteAuthResult(
+          error: 'يرجى إدخال اسم المستخدم وكلمة المرور');
     }
     try {
       await _client.auth.signInWithPassword(
@@ -150,14 +152,104 @@ class RemoteAuthService {
       final profile = await fetchCurrentProfile();
       if (profile == null) {
         await signOut();
-        return const RemoteAuthResult(error: 'الحساب غير مكتمل، تواصل مع الدعم');
+        return const RemoteAuthResult(
+            error: 'الحساب غير مكتمل، تواصل مع الدعم');
       }
       return RemoteAuthResult(profile: profile);
     } on AuthException catch (e) {
       return RemoteAuthResult(error: _mapAuthError(e));
     } catch (e) {
       debugPrint('RemoteAuthService.signIn failed: $e');
-      return const RemoteAuthResult(error: 'تعذّر الاتصال بالخادم، تحقق من الإنترنت');
+      return const RemoteAuthResult(
+          error: 'تعذّر الاتصال بالخادم، تحقق من الإنترنت');
+    }
+  }
+
+  /// Checks [current] by signing in again, then sets [next]. Returns an
+  /// Arabic error, or null when the password changed.
+  Future<String?> changePassword({
+    required String username,
+    required String current,
+    required String next,
+  }) async {
+    if (next.length < 6) return 'كلمة المرور الجديدة 6 أحرف على الأقل';
+    if (next == current) return 'اختر كلمة مرور مختلفة عن الحالية';
+    try {
+      await _client.auth.signInWithPassword(
+        email: emailFor(username),
+        password: current,
+      );
+    } on AuthException {
+      return 'كلمة المرور الحالية غير صحيحة';
+    } catch (e) {
+      debugPrint('RemoteAuthService.changePassword (check) failed: $e');
+      return 'تعذّر الاتصال بالخادم، تحقق من الإنترنت';
+    }
+    try {
+      await _client.auth.updateUser(UserAttributes(password: next));
+      return null;
+    } on AuthException catch (e) {
+      return _mapAuthError(e);
+    } catch (e) {
+      debugPrint('RemoteAuthService.changePassword failed: $e');
+      return 'تعذّر الاتصال بالخادم، تحقق من الإنترنت';
+    }
+  }
+
+  /// Deletes the signed-in account for good: checks [password], removes the
+  /// user's photos (and the workshop's logo) from Storage, then the account
+  /// and all its rows on the server (migration 0012). Returns an Arabic
+  /// error, or null when the account is gone.
+  Future<String?> deleteMyAccount({
+    required String username,
+    required String password,
+    String? workshopId,
+  }) async {
+    try {
+      await _client.auth.signInWithPassword(
+        email: emailFor(username),
+        password: password,
+      );
+    } on AuthException {
+      return 'كلمة المرور غير صحيحة';
+    } catch (e) {
+      debugPrint('RemoteAuthService.deleteMyAccount (check) failed: $e');
+      return 'تعذّر الاتصال بالخادم، تحقق من الإنترنت';
+    }
+    final uid = _client.auth.currentUser?.id;
+    if (uid == null) return 'تعذّر التحقق من الحساب. حاول مرة أخرى';
+    try {
+      await _removeFolder('car-photos', uid);
+      if (workshopId != null && workshopId.isNotEmpty) {
+        await _removeFolder('workshop-logos', workshopId);
+      }
+      await _client.rpc('delete_my_account');
+    } on PostgrestException catch (e) {
+      debugPrint('RemoteAuthService.deleteMyAccount failed: ${e.message}');
+      return 'تعذّر حذف الحساب. حاول مرة أخرى أو راسل الدعم';
+    } catch (e) {
+      debugPrint('RemoteAuthService.deleteMyAccount failed: $e');
+      return 'تعذّر الاتصال بالخادم، تحقق من الإنترنت';
+    }
+    await signOut();
+    return null;
+  }
+
+  /// Removes every file under [folder] in [bucket], a page at a time.
+  Future<void> _removeFolder(String bucket, String folder) async {
+    final store = _client.storage.from(bucket);
+    while (true) {
+      final files = await store.list(
+        path: folder,
+        searchOptions: const SearchOptions(limit: 100),
+      );
+      final names = [
+        for (final f in files)
+          if (f.id != null) '$folder/${f.name}',
+      ];
+      if (names.isEmpty) return;
+      await store.remove(names);
+      if (files.length < 100) return;
     }
   }
 
@@ -165,11 +257,8 @@ class RemoteAuthService {
     final user = _client.auth.currentUser;
     if (user == null) return null;
 
-    final row = await _client
-        .from('profiles')
-        .select()
-        .eq('id', user.id)
-        .maybeSingle();
+    final row =
+        await _client.from('profiles').select().eq('id', user.id).maybeSingle();
     if (row == null) return null;
 
     final role = AccountRole.fromName(row['role'] as String?);

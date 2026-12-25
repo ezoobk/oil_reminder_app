@@ -1,8 +1,7 @@
 import 'dart:ui';
 import 'package:share_plus/share_plus.dart';
 import '../models/oil_reminder_config.dart';
-import 'calendar_file_stub.dart'
-    if (dart.library.io) 'calendar_file_io.dart';
+import 'calendar_file_stub.dart' if (dart.library.io) 'calendar_file_io.dart';
 import 'reminder_calculator.dart';
 
 class CalendarExportService {

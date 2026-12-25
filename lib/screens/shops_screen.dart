@@ -142,7 +142,9 @@ class _ShopsScreenState extends State<ShopsScreen> {
             setState(() {
               _workshops = [
                 for (final existing in _workshops)
-                  existing.profile.id == updated.profile.id ? updated : existing,
+                  existing.profile.id == updated.profile.id
+                      ? updated
+                      : existing,
               ];
             });
           },

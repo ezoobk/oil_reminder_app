@@ -1,11 +1,11 @@
 {
-    "name": "منبه تغيير الزيت — متابعة الصيانة والوثائق",
-    "short_name": "منبه تغيير الزيت",
+    "name": "عدّاد — تذكير الزيت والصيانة",
+    "short_name": "عدّاد",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "منبه تغيير الزيت — متابعة الصيانة والوثائق",
+    "background_color": "#0E3B43",
+    "theme_color": "#0E3B43",
+    "description": "عدّاد: تذكير بموعد تغيير الزيت والوثائق، وبطاقة ولاء ورشتك.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
@@ -31,5 +31,7 @@
             "type": "image/png",
             "purpose": "maskable"
         }
-    ]
+    ],
+    "lang": "ar",
+    "dir": "rtl"
 }

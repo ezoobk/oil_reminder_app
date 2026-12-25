@@ -2,15 +2,14 @@ import 'package:flutter/material.dart';
 
 /// Brand colours and theme for «عدّاد» (Addad).
 ///
-/// Font: Readex Pro. Until its files are added under `assets/fonts/` and
-/// declared in pubspec.yaml (see the commented block there), Flutter falls back
-/// to the system font without any error.
+/// Font: Readex Pro, bundled under `assets/fonts/` as static weights 300–700.
 class AddadColors {
   const AddadColors._();
 
   static const Color petrol = Color(0xFF0E3B43); // الأساسي
   static const Color petrolDeep = Color(0xFF0B3239);
-  static const Color gold = Color(0xFFE0A526); // التمييز: الإجراء الأساسي والولاء
+  static const Color gold =
+      Color(0xFFE0A526); // التمييز: الإجراء الأساسي والولاء
   static const Color goldText = Color(0xFF8A5D0A); // الذهبي حين يكون نصاً
   static const Color surface = Color(0xFFF3F6F5);
   static const Color border = Color(0xFFD3DDDB);
@@ -65,7 +64,8 @@ class AddadTheme {
   }
 
   static ThemeData _base(ColorScheme scheme) {
-    final rounded14 = RoundedRectangleBorder(borderRadius: BorderRadius.circular(14));
+    final rounded14 =
+        RoundedRectangleBorder(borderRadius: BorderRadius.circular(14));
     return ThemeData(
       useMaterial3: true,
       colorScheme: scheme,
@@ -96,7 +96,7 @@ class AddadTheme {
         style: FilledButton.styleFrom(
           backgroundColor: AddadColors.gold,
           foregroundColor: AddadColors.petrol,
-          minimumSize: const Size.fromHeight(52),
+          minimumSize: const Size(64, 52),
           shape: rounded14,
           textStyle: const TextStyle(
             fontFamily: fontFamily,
@@ -109,7 +109,7 @@ class AddadTheme {
         style: OutlinedButton.styleFrom(
           foregroundColor: scheme.primary,
           side: BorderSide(color: scheme.primary, width: 1.5),
-          minimumSize: const Size.fromHeight(48),
+          minimumSize: const Size(64, 48),
           shape: rounded14,
         ),
       ),

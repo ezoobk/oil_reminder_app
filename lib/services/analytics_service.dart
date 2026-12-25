@@ -1,16 +1,21 @@
 import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../config/supabase_config.dart';
+import '../models/oil_reminder_config.dart';
+import 'reminder_calculator.dart';
 
 /// Standard pilot analytics event names logged to `app_events`.
 class AnalyticsEvents {
   const AnalyticsEvents._();
 
   static const String userSignedUp = 'user_signed_up';
-  static const String carAdded = 'car_added';
   static const String paywallHitCarLimit = 'paywall_hit_car_limit';
   static const String upgradeRequested = 'upgrade_requested';
-  static const String oilChangeLogged = 'oil_change_logged';
-  static const String odometerUpdated = 'odometer_updated';
+  static const String reviewSubmitted = 'review_submitted';
+  static const String reminderSent = 'reminder_sent';
+  // reminder_returned is written by the server (0007_reminder_events.sql).
+  // car_added و odometer_updated و oil_change_logged يسجّلها الخادم نفسه
+  // (supabase/migrations/0003_car_sync.sql)، فلا تُرسل من التطبيق.
 }
 
 /// Lightweight fire-and-forget analytics service backed by Supabase `app_events`.
@@ -51,22 +56,6 @@ class AnalyticsService {
         },
       );
 
-  Future<void> trackCarAdded({
-    required String carId,
-    String? make,
-    String? model,
-    int? manufactureYear,
-  }) =>
-      trackEvent(
-        AnalyticsEvents.carAdded,
-        properties: {
-          'car_id': carId,
-          if (make != null && make.isNotEmpty) 'make': make,
-          if (model != null && model.isNotEmpty) 'model': model,
-          if (manufactureYear != null) 'manufacture_year': manufactureYear,
-        },
-      );
-
   Future<void> trackPaywallHitCarLimit({required int currentCarCount}) =>
       trackEvent(
         AnalyticsEvents.paywallHitCarLimit,
@@ -80,31 +69,61 @@ class AnalyticsService {
         },
       );
 
-  Future<void> trackOilChangeLogged({
-    required String carId,
-    required int odometerKm,
-    double? costLyd,
+  Future<void> trackReviewSubmitted({
+    required String workshopId,
+    required int rating,
   }) =>
       trackEvent(
-        AnalyticsEvents.oilChangeLogged,
+        AnalyticsEvents.reviewSubmitted,
         properties: {
-          'car_id': carId,
-          'odometer_km': odometerKm,
-          if (costLyd != null) 'cost_lyd': costLyd,
+          'workshop_id': workshopId,
+          'rating': rating,
         },
       );
 
-  Future<void> trackOdometerUpdated({
-    required String carId,
-    required int odometerKm,
-    String source = 'manual',
-  }) =>
-      trackEvent(
-        AnalyticsEvents.odometerUpdated,
-        properties: {
-          'car_id': carId,
-          'odometer_km': odometerKm,
-          'source': source,
-        },
+  /// Logs `reminder_sent` once per car and due date, when the car enters its
+  /// warning window or is overdue. The server pairs it with the next
+  /// workshop change within 14 days (`reminder_returned`).
+  ///
+  /// [send] is replaced in tests; it defaults to [trackEvent].
+  Future<int> logDueReminders(
+    List<OilReminderConfig> cars, {
+    DateTime? now,
+    Future<void> Function(Map<String, dynamic> properties)? send,
+  }) async {
+    if (send == null && SupabaseConfig.clientOrNull == null) return 0;
+    final prefs = await SharedPreferences.getInstance();
+    final logged = prefs.getStringList(_remindersKey)?.toSet() ?? <String>{};
+    var count = 0;
+    for (final car in cars) {
+      final estimate = ReminderCalculator.estimateOdometer(car, now: now);
+      final status = ReminderCalculator.evaluate(
+        estimate.isEstimate ? car.copyWith(currentKm: estimate.km) : car,
+        now: now,
       );
+      if (status.urgency == ReminderUrgency.ok) continue;
+      final due = status.nextDueDate;
+      // One per change cycle: the due date moves when the oil is changed.
+      final key =
+          '${car.id}|${car.lastChangeDate.toIso8601String().substring(0, 10)}';
+      if (logged.contains(key)) continue;
+      final props = {
+        'car_id': car.id,
+        'due_date': due.toIso8601String().substring(0, 10),
+        'urgency': status.urgency.name,
+        'trigger': status.trigger.name,
+        'km_remaining': status.kmRemaining,
+        'days_remaining': status.daysRemaining,
+      };
+      await (send ??
+          (p) =>
+              trackEvent(AnalyticsEvents.reminderSent, properties: p))(props);
+      logged.add(key);
+      count++;
+    }
+    await prefs.setStringList(_remindersKey, logged.toList());
+    return count;
+  }
+
+  static const String _remindersKey = 'oil_reminder_sent_cycles_v1';
 }

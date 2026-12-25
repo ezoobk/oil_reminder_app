@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/temporary_password_dialog.dart';
 import '../../../models/user_settings.dart';
 import '../../../services/reminder_calculator.dart';
 import '../models/admin_models.dart';
@@ -72,8 +73,10 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
               children: [
                 Text('اسم المستخدم: ${user.account.username}'),
                 Text('الدور: ${user.account.role.arabicLabel}'),
-                Text('المدينة: ${user.account.profile.city.isEmpty ? '—' : user.account.profile.city}'),
-                Text('الهاتف: ${user.account.profile.phoneNumber.isEmpty ? '—' : user.account.profile.phoneNumber}'),
+                Text(
+                    'المدينة: ${user.account.profile.city.isEmpty ? '—' : user.account.profile.city}'),
+                Text(
+                    'الهاتف: ${user.account.profile.phoneNumber.isEmpty ? '—' : user.account.profile.phoneNumber}'),
                 Text(
                   'تاريخ الإنشاء: ${ReminderCalculator.formatArabicDate(user.account.createdAt)}',
                 ),
@@ -170,7 +173,8 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                             elevation: 0,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(16),
-                              side: BorderSide(color: colorScheme.outlineVariant),
+                              side:
+                                  BorderSide(color: colorScheme.outlineVariant),
                             ),
                             child: Padding(
                               padding: const EdgeInsets.all(16),
@@ -247,6 +251,24 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                                       child: Text(
                                         u.isSuspended ? 'فك التجميد' : 'تجميد',
                                       ),
+                                    ),
+                                  ],
+                                  if (_canSuspend && !acc.isDemo) ...[
+                                    const SizedBox(width: 4),
+                                    IconButton(
+                                      tooltip: 'كلمة مرور مؤقتة',
+                                      onPressed: () =>
+                                          showTemporaryPasswordDialog(
+                                        context,
+                                        username: acc.username,
+                                        onSet: (pw) => widget.repository
+                                            .setTemporaryPassword(
+                                          accountId: acc.id,
+                                          password: pw,
+                                          actor: widget.actor,
+                                        ),
+                                      ),
+                                      icon: const Icon(Icons.key_outlined),
                                     ),
                                   ],
                                   if (_canDelete && !acc.isDemo) ...[
