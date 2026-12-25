@@ -3,6 +3,7 @@
 # Needs two repository secrets (Settings → Secrets and variables → Actions):
 #   SUPABASE_URL       https://<project>.supabase.co
 #   SUPABASE_ANON_KEY  the project's publishable (anon) key — never service_role
+#   SENTRY_DSN         optional: crash reports go to Sentry when set
 # Without a release keystore the APK is signed with a debug key: fine for
 # installing on your own phone, not for Google Play.
 name: Android APK (test build)
@@ -49,11 +50,13 @@ jobs:
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
         run: |
           set -o pipefail
           if ! flutter build apk --release \
                --dart-define=SUPABASE_URL="$SUPABASE_URL" \
-               --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY" 2>&1 | tee build.log; then
+               --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY" \
+               --dart-define=SENTRY_DSN="$SENTRY_DSN" 2>&1 | tee build.log; then
             # The end of the log as one annotation, readable from the run summary.
             msg=$(grep -v -e "$SUPABASE_ANON_KEY" build.log | tail -n 60 | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')
             echo "::error title=flutter build apk failed::$msg"
