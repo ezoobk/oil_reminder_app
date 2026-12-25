@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../config/feature_flags.dart';
 import '../repositories/supabase_admin_repository.dart';
 import '../../../widgets/addad_brand.dart';
 import '../../../theme/addad_theme.dart';
@@ -189,44 +190,49 @@ class _AdminAuthScreenState extends State<AdminAuthScreen> {
                           minimumSize: const Size.fromHeight(48),
                         ),
                       ),
-                      const SizedBox(height: 20),
-                      const Divider(),
-                      const SizedBox(height: 12),
-                      Text(
-                        'تجربة الأدوار الثلاثة (الوضع المحلي):',
-                        style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                              color: colorScheme.onSurfaceVariant,
+                      // Demo roles exist only in local demo builds.
+                      if (FeatureFlags.enableDemoShortcuts) ...[
+                        const SizedBox(height: 20),
+                        const Divider(),
+                        const SizedBox(height: 12),
+                        Text(
+                          'تجربة الأدوار الثلاثة (الوضع المحلي):',
+                          style:
+                              Theme.of(context).textTheme.labelLarge?.copyWith(
+                                    color: colorScheme.onSurfaceVariant,
+                                  ),
+                        ),
+                        const SizedBox(height: 10),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            ActionChip(
+                              avatar:
+                                  const Icon(Icons.shield_outlined, size: 18),
+                              label: const Text('المسؤول الأعلى'),
+                              onPressed: _submitting
+                                  ? null
+                                  : () => _submit('super_admin', 'admin123'),
                             ),
-                      ),
-                      const SizedBox(height: 10),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          ActionChip(
-                            avatar: const Icon(Icons.shield_outlined, size: 18),
-                            label: const Text('المسؤول الأعلى'),
-                            onPressed: _submitting
-                                ? null
-                                : () => _submit('super_admin', 'admin123'),
-                          ),
-                          ActionChip(
-                            avatar:
-                                const Icon(Icons.fact_check_outlined, size: 18),
-                            label: const Text('مشرف عمليات'),
-                            onPressed: _submitting
-                                ? null
-                                : () => _submit('moderator', 'mod123'),
-                          ),
-                          ActionChip(
-                            avatar: const Icon(Icons.support_agent, size: 18),
-                            label: const Text('دعم فني'),
-                            onPressed: _submitting
-                                ? null
-                                : () => _submit('support', 'sup123'),
-                          ),
-                        ],
-                      ),
+                            ActionChip(
+                              avatar: const Icon(Icons.fact_check_outlined,
+                                  size: 18),
+                              label: const Text('مشرف عمليات'),
+                              onPressed: _submitting
+                                  ? null
+                                  : () => _submit('moderator', 'mod123'),
+                            ),
+                            ActionChip(
+                              avatar: const Icon(Icons.support_agent, size: 18),
+                              label: const Text('دعم فني'),
+                              onPressed: _submitting
+                                  ? null
+                                  : () => _submit('support', 'sup123'),
+                            ),
+                          ],
+                        ),
+                      ],
                     ],
                   ),
                 ),

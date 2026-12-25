@@ -1,3 +1,6 @@
+import 'dart:math';
+
+import '../../../config/feature_flags.dart';
 import '../../../models/oil_reminder_config.dart';
 import '../../../models/user_settings.dart';
 import '../../workshop/models/workshop_models.dart';
@@ -150,6 +153,12 @@ class AdminAccount {
     );
   }
 
+  /// Demo admin passwords exist only in demo builds; elsewhere the local
+  /// sample accounts get a random password nobody knows.
+  static String _demoPassword(String demo) => FeatureFlags.enableDemoShortcuts
+      ? demo
+      : List.generate(4, (_) => Random.secure().nextInt(1 << 32)).join('-');
+
   static List<AdminAccount> defaultSamples({DateTime? now}) {
     final ref = now ?? DateTime.now();
     const superSalt = 'oil-admin-super-salt-v1';
@@ -160,7 +169,7 @@ class AdminAccount {
         id: 'admin-super-1',
         username: 'super_admin',
         displayName: 'المسؤول الأعلى',
-        passwordHash: PasswordHasher.hash('admin123', superSalt),
+        passwordHash: PasswordHasher.hash(_demoPassword('admin123'), superSalt),
         salt: superSalt,
         role: AdminRole.superAdmin,
         isActive: true,
@@ -170,7 +179,7 @@ class AdminAccount {
         id: 'admin-mod-1',
         username: 'moderator',
         displayName: 'مشرف العمليات',
-        passwordHash: PasswordHasher.hash('mod123', modSalt),
+        passwordHash: PasswordHasher.hash(_demoPassword('mod123'), modSalt),
         salt: modSalt,
         role: AdminRole.moderator,
         isActive: true,
@@ -180,7 +189,7 @@ class AdminAccount {
         id: 'admin-sup-1',
         username: 'support',
         displayName: 'فريق الدعم الفني',
-        passwordHash: PasswordHasher.hash('sup123', supSalt),
+        passwordHash: PasswordHasher.hash(_demoPassword('sup123'), supSalt),
         salt: supSalt,
         role: AdminRole.support,
         isActive: true,

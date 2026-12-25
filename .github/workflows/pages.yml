@@ -1,0 +1,79 @@
+# GitHub Pages: the privacy policy (same link as before) and the admin panel
+# under /admin/. Admin pages need an admin account to show anything; the
+# Supabase values are the public URL and publishable key (repo secrets).
+# One-time setup (repo Settings): Pages → Source: GitHub Actions, and
+# Environments → github-pages → allow the branch this runs from.
+name: Pages (policy + admin panel)
+
+on:
+  push:
+    branches: [claude/my-workshop-tab, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Check the Supabase secrets
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ]; then
+            echo "::error::Add SUPABASE_URL and SUPABASE_ANON_KEY under Settings → Secrets and variables → Actions."
+            exit 1
+          fi
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.3
+          cache: true
+
+      - run: flutter pub get
+
+      - name: Build the admin panel
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          base="/${GITHUB_REPOSITORY#*/}/admin/"
+          flutter build web -t lib/main_admin.dart --release \
+            --base-href "$base" --no-web-resources-cdn \
+            --dart-define=SUPABASE_URL="$SUPABASE_URL" \
+            --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY"
+          # Its own title, and kept out of search engines.
+          sed -i 's#<title>[^<]*</title>#<title>عدّاد — لوحة الإدارة</title><meta name="robots" content="noindex, nofollow">#' build/web/index.html
+
+      - name: Assemble the site
+        run: |
+          mkdir -p site
+          cp -r docs/. site/
+          cp -r build/web site/admin
+          touch site/.nojekyll
+
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
