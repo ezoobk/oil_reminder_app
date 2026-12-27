@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../config/supabase_config.dart';
+import '../../../services/reminder_calculator.dart';
 import '../models/workshop_models.dart';
 
 /// The server refused the request (as opposed to being unreachable).
@@ -19,6 +20,9 @@ class WorkshopRemoteRejected implements Exception {
           'حساب الورشة بانتظار التفعيل من الإدارة. لا يمكن تسجيل التغييرات بعد.',
         'vehicle_not_found' =>
           'لم نجد هذه السيارة. اطلب من الزبون فتح التطبيق مرة ليرفع بياناته، ثم امسح الرمز مجدداً.',
+        'qr_not_found' =>
+          'لم نجد سيارة بهذا الرمز. ربما جدّده الزبون: اطلب منه فتح «رمز سيارتك» من جديد.',
+        'workshop_only' => 'رموز السيارات تقرؤها حسابات الورش فقط.',
         _ => 'رفض الخادم الطلب. حاول مرة أخرى.',
       };
 
@@ -40,6 +44,29 @@ class RemoteServiceResult {
   final List<String> rewards;
 
   bool get isPending => linkStatus == 'pending';
+}
+
+/// What a car's opaque QR code resolves to for the workshop (0014): enough
+/// to record a change, never the VIN or the owner's account.
+class ResolvedCar {
+  const ResolvedCar({
+    required this.data,
+    this.oilBrand = '',
+    this.oilType = '',
+    this.intervalKm,
+    this.intervalMonths,
+    this.linkedHere = false,
+  });
+
+  final CarQrData data;
+  final String oilBrand;
+  final String oilType;
+  final int? intervalKm;
+  final int? intervalMonths;
+
+  /// Already this workshop's customer (otherwise the change will wait for
+  /// the owner's approval if the car has another workshop).
+  final bool linkedHere;
 }
 
 /// A workshop's view of its data on the server: records it made, its
@@ -124,6 +151,9 @@ abstract class WorkshopRemote {
 
   Future<WorkshopRemoteData> fetch(String workshopId);
 
+  /// Turns a scanned car code (ADD-XXXX-XXXX) into the car to serve.
+  Future<ResolvedCar> resolveCarQr(String token);
+
   /// Saves the card's rules on the workshop row; owner only.
   Future<void> saveCardSettings(LoyaltyCardSettings settings);
 
@@ -170,6 +200,8 @@ class SupabaseWorkshopRemote implements WorkshopRemote {
       'invalid_odometer',
       'log_id_taken',
       'invalid_kind',
+      'qr_not_found',
+      'workshop_only',
     ];
     final code = known.firstWhere(
       (k) => e.message.contains(k),
@@ -227,6 +259,48 @@ class SupabaseWorkshopRemote implements WorkshopRemote {
       rewards: [
         for (final r in (map['rewards'] as List? ?? const [])) r.toString(),
       ],
+    );
+  }
+
+  @override
+  Future<ResolvedCar> resolveCarQr(String token) async {
+    try {
+      final res = await _client
+          .rpc('resolve_car_qr', params: {'p_token': token}).timeout(_timeout);
+      return resolvedFromJson(token, res);
+    } on PostgrestException catch (e) {
+      throw _rejected(e);
+    }
+  }
+
+  @visibleForTesting
+  static ResolvedCar resolvedFromJson(String token, Object? res) {
+    final m = (res as Map).cast<String, dynamic>();
+    final nickname = (m['nickname'] as String? ?? '').trim();
+    final data = CarQrData(
+      code: token,
+      token: token,
+      carId: m['vehicle_id'] as String? ?? '',
+      make: m['make'] as String? ?? '',
+      model: m['model'] as String? ?? '',
+      year: (m['year'] as num?)?.toInt(),
+      plate: m['plate'] as String? ?? '',
+    );
+    return ResolvedCar(
+      data: nickname.isEmpty
+          ? data
+          : CarQrData(
+              code: token,
+              token: token,
+              carId: data.carId,
+              make: nickname,
+              plate: data.plate,
+            ),
+      oilBrand: m['oil_brand'] as String? ?? '',
+      oilType: m['oil_viscosity'] as String? ?? '',
+      intervalKm: (m['interval_km'] as num?)?.toInt(),
+      intervalMonths: (m['interval_months'] as num?)?.toInt(),
+      linkedHere: m['linked_here'] == true,
     );
   }
 

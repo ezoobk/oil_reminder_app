@@ -30,6 +30,7 @@ class MyWorkshopScreen extends StatefulWidget {
     this.viewFor,
     this.onRespondToChange,
     this.reviewRemote,
+    this.onCarUpdated,
   });
 
   final List<OilReminderConfig> cars;
@@ -50,6 +51,9 @@ class MyWorkshopScreen extends StatefulWidget {
 
   /// Sends reviews to the server when enabled; otherwise they stay local.
   final CustomerWorkshopRemote? reviewRemote;
+
+  /// Saves a car changed here (a renewed QR code).
+  final ValueChanged<OilReminderConfig>? onCarUpdated;
 
   @override
   State<MyWorkshopScreen> createState() => _MyWorkshopScreenState();
@@ -133,7 +137,11 @@ class _MyWorkshopScreenState extends State<MyWorkshopScreen> {
             if (car == null)
               const _NoCarState()
             else if (link == null)
-              _NoWorkshopState(car: car, username: widget.account.username)
+              _NoWorkshopState(
+                car: car,
+                username: widget.account.username,
+                onCarUpdated: widget.onCarUpdated,
+              )
             else ...[
               _LoyaltyCard(
                 link: link,
@@ -943,10 +951,15 @@ class _PendingRequestBanner extends StatelessWidget {
 }
 
 class _NoWorkshopState extends StatelessWidget {
-  const _NoWorkshopState({required this.car, required this.username});
+  const _NoWorkshopState({
+    required this.car,
+    required this.username,
+    this.onCarUpdated,
+  });
 
   final OilReminderConfig car;
   final String username;
+  final ValueChanged<OilReminderConfig>? onCarUpdated;
 
   @override
   Widget build(BuildContext context) {
@@ -986,6 +999,7 @@ class _NoWorkshopState extends StatelessWidget {
                   context,
                   car: car,
                   username: username,
+                  onCarUpdated: onCarUpdated,
                 ),
                 icon: const Icon(Icons.qr_code_2),
                 label: const Text('عرض رمز سيارتي'),

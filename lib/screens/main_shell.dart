@@ -496,6 +496,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
             workshopViewFor: _workshopViewFor,
           ),
           MyCarsScreen(
+            onCarUpdated: _updateCar,
             cars: _cars,
             username: _account.username,
             onAddCar: _openAddCar,
@@ -515,6 +516,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
             )
           else
             MyWorkshopScreen(
+              onCarUpdated: _updateCar,
               cars: _cars,
               account: _account,
               selectedIndex: _selectedCarIndex,

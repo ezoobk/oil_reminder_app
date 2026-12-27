@@ -268,4 +268,39 @@ void main() {
     final mine = WorkshopRemoteData.applyProfileRow(ws2, data.workshopRow);
     expect(mine.description, 'زيوت أصلية');
   }, skip: skip);
+
+  test('the car code: the owner reads and renews it, a workshop resolves it',
+      () async {
+    final owner =
+        SupabaseClient(url!, 'anon', accessToken: () async => custToken);
+    final row = await owner
+        .from('vehicles')
+        .select('qr_token')
+        .eq('id', carId)
+        .single();
+    final token = row['qr_token'] as String;
+    expect(token, matches(RegExp(r'^ADD-[A-Z0-9]{4}-[A-Z0-9]{4}$')));
+
+    final car = await remote.resolveCarQr(token);
+    expect(car.data.carId, carId);
+    expect(car.data.plate, isNotEmpty);
+    expect(car.data.vin, isEmpty);
+
+    final fresh =
+        await owner.rpc('rotate_car_qr', params: {'p_vehicle_id': carId});
+    expect(fresh, isNot(token));
+    await expectLater(
+      remote.resolveCarQr(token),
+      throwsA(isA<WorkshopRemoteRejected>()
+          .having((e) => e.code, 'code', 'qr_not_found')),
+    );
+    expect((await remote.resolveCarQr(fresh as String)).data.carId, carId);
+
+    // A customer account sees nothing.
+    await expectLater(
+      SupabaseWorkshopRemote(client: owner).resolveCarQr(fresh),
+      throwsA(isA<WorkshopRemoteRejected>()
+          .having((e) => e.code, 'code', 'workshop_only')),
+    );
+  }, skip: skip);
 }

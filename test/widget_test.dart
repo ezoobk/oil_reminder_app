@@ -7,7 +7,6 @@ import 'package:oil_reminder_app/screens/car_form_screen.dart';
 import 'package:oil_reminder_app/screens/dashboard_screen.dart';
 import 'package:oil_reminder_app/screens/history_screen.dart';
 import 'package:oil_reminder_app/screens/settings_screen.dart';
-import 'package:oil_reminder_app/services/reminder_calculator.dart';
 import 'package:oil_reminder_app/widgets/addad_brand.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -552,27 +551,21 @@ void main() {
     expect((y2 - y3).abs(), lessThan(2.0));
 
     // QR code is NOT displayed inline on the card; a small icon button opens
-    // and enlarges it in a dialog containing username, car ID, and details.
+    // it in «رمز سيارتك», which shows no username, car id or VIN.
     expect(find.byType(QrImageView), findsNothing);
     expect(find.byTooltip('عرض رمز QR للسيارة'), findsOneWidget);
 
     await tester.tap(find.byTooltip('عرض رمز QR للسيارة'));
     await tester.pumpAndSettle();
 
-    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.text('رمز سيارتك'), findsOneWidget);
     expect(find.byType(QrImageView), findsOneWidget);
-    expect(find.text('@demo'), findsNothing);
-    expect(find.textContaining('@demo'), findsOneWidget);
-    expect(find.textContaining(car.id), findsOneWidget);
-    expect(
-      find.text(
-          ReminderCalculator.buildCarQrCodeIdentifier(car, username: 'demo')),
-      findsOneWidget,
-    );
+    expect(find.textContaining('@demo'), findsNothing);
+    expect(find.textContaining(car.id), findsNothing);
 
-    await tester.tap(find.text('إغلاق'));
+    await tester.tap(find.byTooltip('إغلاق'));
     await tester.pumpAndSettle();
-    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.text('رمز سيارتك'), findsNothing);
   });
 
   testWidgets(

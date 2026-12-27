@@ -12,6 +12,7 @@ import 'package:oil_reminder_app/features/workshop/services/workshop_outbox.dart
 import 'package:oil_reminder_app/features/workshop/services/workshop_remote.dart';
 import 'package:oil_reminder_app/features/workshop/services/workshop_storage_service.dart';
 import 'package:oil_reminder_app/models/user_settings.dart';
+import 'package:oil_reminder_app/services/reminder_calculator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const _carId = '30000000-0000-0000-0000-000000000001';
@@ -31,6 +32,15 @@ class _FakeRemote implements WorkshopRemote {
   @override
   Future<void> saveProfile(WorkshopProfile profile) async =>
       savedProfiles.add(profile);
+
+  ResolvedCar? resolved;
+  Object? resolveError;
+
+  @override
+  Future<ResolvedCar> resolveCarQr(String token) async {
+    if (resolveError != null) throw resolveError!;
+    return resolved!;
+  }
 
   ShopSubscription? subscription;
 
@@ -337,6 +347,76 @@ void main() {
     expect(remote.kinds, [WorkshopServiceKind.tires]);
     expect(result?.record.serviceKind, WorkshopServiceKind.tires);
     expect(result?.record.oilType, '');
+  });
+
+  Future<void> openScan(WidgetTester tester, _FakeRemote remote) async {
+    final workshop = WorkshopProfile(
+      id: _wsId,
+      shopName: 'ورشة أ',
+      createdAt: DateTime(2026),
+    );
+    final staff = UserAccount(
+      id: 'u',
+      username: 'shop',
+      passwordHash: '',
+      salt: '',
+      role: AccountRole.workshop,
+      profile: const UserProfile(),
+      createdAt: DateTime(2026),
+    );
+    await tester.pumpWidget(_app(Scaffold(
+      body: QrScanServiceScreen(
+        workshop: workshop,
+        staffAccount: staff,
+        rules: const [],
+        existingRecords: const [],
+        storage: WorkshopStorageService(),
+        remote: remote,
+      ),
+    )));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('a typed car code is resolved by the server into the form',
+      (tester) async {
+    final remote = _FakeRemote()
+      ..resolved = const ResolvedCar(
+        data: CarQrData(
+          code: 'ADD-7KQ4-M2XP',
+          token: 'ADD-7KQ4-M2XP',
+          carId: _carId,
+          make: 'تويوتا',
+          model: 'كورولا',
+          year: 2021,
+          plate: '4821 أ',
+        ),
+        oilType: '0W-20',
+      );
+    await openScan(tester, remote);
+    await tester.enterText(
+      find.widgetWithText(TextField, 'كود السيارة أو محتوى QR'),
+      'add-7kq4-m2xp',
+    );
+    await tester.tap(find.text('قراءة بيانات السيارة'));
+    await tester.pumpAndSettle();
+    expect(find.text('تويوتا كورولا 2021'), findsOneWidget);
+    expect(
+      find.widgetWithText(TextFormField, 'قراءة العداد الحالية (كم) *'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('an unknown or renewed code says so', (tester) async {
+    final remote = _FakeRemote()
+      ..resolveError = const WorkshopRemoteRejected('qr_not_found', 'x');
+    await openScan(tester, remote);
+    await tester.enterText(
+      find.widgetWithText(TextField, 'كود السيارة أو محتوى QR'),
+      'ADD-ZZZZ-ZZZZ',
+    );
+    await tester.tap(find.text('قراءة بيانات السيارة'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('لم نجد سيارة بهذا الرمز'), findsOneWidget);
   });
 
   group('loyalty card rules', () {

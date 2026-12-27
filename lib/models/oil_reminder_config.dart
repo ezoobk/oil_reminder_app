@@ -173,6 +173,7 @@ class OilReminderConfig {
     required this.history,
     this.odometerPhotoPath,
     this.odometerPhotoKm,
+    this.qrToken,
   });
 
   final String id;
@@ -204,6 +205,10 @@ class OilReminderConfig {
   /// sent with that reading only.
   final String? odometerPhotoPath;
   final int? odometerPhotoKm;
+
+  /// The car's opaque QR code on the server (e.g. ADD-7KQ4-M2XP, 0014);
+  /// null until the car has been synced.
+  final String? qrToken;
 
   /// The photo of the current reading, if it has one.
   String? get currentOdometerPhoto =>
@@ -412,6 +417,7 @@ class OilReminderConfig {
     List<OilHistoryEntry>? history,
     String? odometerPhotoPath,
     int? odometerPhotoKm,
+    String? qrToken,
   }) {
     return OilReminderConfig(
       id: id ?? this.id,
@@ -449,6 +455,7 @@ class OilReminderConfig {
       history: history ?? this.history,
       odometerPhotoPath: odometerPhotoPath ?? this.odometerPhotoPath,
       odometerPhotoKm: odometerPhotoKm ?? this.odometerPhotoKm,
+      qrToken: qrToken ?? this.qrToken,
     );
   }
 
@@ -479,6 +486,7 @@ class OilReminderConfig {
         'history': history.map((e) => e.toJson()).toList(),
         if (odometerPhotoPath != null) 'odometerPhotoPath': odometerPhotoPath,
         if (odometerPhotoKm != null) 'odometerPhotoKm': odometerPhotoKm,
+        if (qrToken != null) 'qrToken': qrToken,
       };
 
   factory OilReminderConfig.fromJson(Map<String, dynamic> json) {
@@ -544,6 +552,7 @@ class OilReminderConfig {
           .toList(),
       odometerPhotoPath: json['odometerPhotoPath'] as String?,
       odometerPhotoKm: (json['odometerPhotoKm'] as num?)?.toInt(),
+      qrToken: json['qrToken'] as String?,
     );
   }
 }

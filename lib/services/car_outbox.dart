@@ -301,6 +301,8 @@ class CarOutbox {
       history: history,
       odometerPhotoPath: local?.odometerPhotoPath,
       odometerPhotoKm: local?.odometerPhotoKm,
+      // Server-made (0014); never sent back in vehicleRow.
+      qrToken: row['qr_token'] as String? ?? local?.qrToken,
     );
   }
 

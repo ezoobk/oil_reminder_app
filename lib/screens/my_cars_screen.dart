@@ -17,6 +17,7 @@ class MyCarsScreen extends StatelessWidget {
     required this.onSelectCar,
     this.onOpenHistory,
     this.onAddCustomReminder,
+    this.onCarUpdated,
   });
 
   final List<OilReminderConfig> cars;
@@ -26,6 +27,9 @@ class MyCarsScreen extends StatelessWidget {
   final ValueChanged<int> onSelectCar;
   final VoidCallback? onOpenHistory;
   final ValueChanged<OilReminderConfig>? onAddCustomReminder;
+
+  /// Saves a car changed here (a renewed QR code).
+  final ValueChanged<OilReminderConfig>? onCarUpdated;
 
   @override
   Widget build(BuildContext context) {
@@ -112,6 +116,7 @@ class MyCarsScreen extends StatelessWidget {
                   context,
                   car: cars[index],
                   username: username,
+                  onCarUpdated: onCarUpdated,
                 ),
               ),
             ),

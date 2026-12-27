@@ -630,6 +630,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       onEditCar: () => widget.onEditCar(config),
                       onShowCustomReminders: () =>
                           _openCustomRemindersDialog(config, carReminders),
+                      onCarUpdated: widget.onCarUpdated,
                     ),
                   );
                 },
@@ -926,8 +927,10 @@ class _CarDashboardCard extends StatelessWidget {
     required this.onExportCalendar,
     required this.onEditCar,
     required this.onShowCustomReminders,
+    this.onCarUpdated,
   });
 
+  final ValueChanged<OilReminderConfig>? onCarUpdated;
   final OilReminderConfig config;
   final String username;
   final bool exporting;
@@ -1064,6 +1067,7 @@ class _CarDashboardCard extends StatelessWidget {
                   context,
                   car: config,
                   username: username,
+                  onCarUpdated: onCarUpdated,
                 ),
               ),
               const SizedBox(width: 6),

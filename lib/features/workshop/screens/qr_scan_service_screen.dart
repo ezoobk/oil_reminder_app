@@ -155,16 +155,61 @@ class _QrScanServiceScreenState extends State<QrScanServiceScreen> {
     });
   }
 
+  bool _resolving = false;
+
   void _handleRawCode(String raw) {
     final parsed = ReminderCalculator.parseCarQrPayload(raw);
     if (parsed == null) {
       setState(() {
         _scanError =
-            'الكود غير صالح. يرجى مسح رمز QR الخاص بالسيارة من التطبيق أو لصق بياناته الصحيحة.';
+            'الكود غير صالح. امسح «رمز سيارتك» من تطبيق الزبون، أو اكتب الرمز الظاهر تحته (مثل ADD-7KQ4-M2XP).';
       });
       return;
     }
+    if (parsed.isToken) {
+      _resolveToken(parsed.token);
+      return;
+    }
     _applyParsedQrData(parsed);
+  }
+
+  /// The car code means nothing by itself: the server says which car it is.
+  Future<void> _resolveToken(String token) async {
+    if (_resolving) return;
+    final remote = widget.remote;
+    if (remote == null || !remote.isEnabledFor(widget.workshop.id)) {
+      setState(() => _scanError =
+          'هذا الرمز يُقرأ عبر الخادم. سجّل الدخول بحساب الورشة وأنت متصل بالإنترنت.');
+      return;
+    }
+    setState(() {
+      _resolving = true;
+      _scanError = null;
+      _showCamera = false;
+    });
+    try {
+      final car = await remote.resolveCarQr(token);
+      if (!mounted) return;
+      await _applyParsedQrData(car.data);
+      if (!mounted) return;
+      setState(() {
+        if (car.oilBrand.isNotEmpty) _oilBrand = car.oilBrand;
+        if (car.oilType.isNotEmpty) _oilType = car.oilType;
+        if (car.intervalKm != null) _nextIntervalKm = car.intervalKm!;
+        if (car.intervalMonths != null) {
+          _nextIntervalMonths = car.intervalMonths!;
+        }
+      });
+    } on WorkshopRemoteRejected catch (e) {
+      if (mounted) setState(() => _scanError = e.arabicMessage);
+    } catch (_) {
+      if (mounted) {
+        setState(() => _scanError =
+            'تعذّر الاتصال بالخادم لقراءة الرمز. تأكد من الإنترنت وامسحه مجدداً.');
+      }
+    } finally {
+      if (mounted) setState(() => _resolving = false);
+    }
   }
 
   void _resetToScan() {
