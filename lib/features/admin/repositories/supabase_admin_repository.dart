@@ -118,6 +118,14 @@ class SupabaseAdminRepository implements AdminRepository {
       cities[key] = (cities[key] ?? 0) + 1;
     }
     int n(String k) => (m[k] as num?)?.toInt() ?? 0;
+    var newsTotal = 0, newsPublished = 0;
+    try {
+      final news = await _client.from('platform_news').select('is_published');
+      newsTotal = news.length;
+      newsPublished = news.where((r) => r['is_published'] == true).length;
+    } on PostgrestException {
+      // 0015 not run yet.
+    }
     return AdminOverviewStats(
       totalCustomers: n('customers'),
       totalWorkshopStaff: n('workshops_total'),
@@ -130,8 +138,8 @@ class SupabaseAdminRepository implements AdminRepository {
       totalRewardsApplied: n('rewards'),
       totalReviews: n('reviews'),
       averageRating: (m['average_rating'] as num?)?.toDouble() ?? 0,
-      publishedNewsCount: 0,
-      totalNewsCount: 0,
+      publishedNewsCount: newsPublished,
+      totalNewsCount: newsTotal,
       cityWorkshopDistribution: cities,
       recentAuditLogs: const [],
       pilotMetrics: m,
@@ -461,21 +469,45 @@ class SupabaseAdminRepository implements AdminRepository {
   // ------------------------------------------------------------------
 
   @override
-  Future<List<PlatformNewsItem>> loadAllNews() async => const [];
+  Future<List<PlatformNewsItem>> loadAllNews() async {
+    try {
+      final rows = await _client
+          .from('platform_news')
+          .select()
+          .order('is_pinned', ascending: false)
+          .order('published_at', ascending: false);
+      return [for (final r in rows) PlatformNewsItem.fromRow(r)];
+    } on PostgrestException catch (e) {
+      throw AdminPermissionException(e.message.contains('platform_news')
+          ? 'شغّل الترحيل 0015_news_and_phone_lookup.sql أولاً.'
+          : 'تعذّر تحميل الأخبار: ${e.message}');
+    }
+  }
 
   @override
   Future<void> saveNews({
     required PlatformNewsItem item,
     required AdminAccount actor,
-  }) =>
-      throw _deferred;
+  }) async {
+    try {
+      final row = item.toRow();
+      if (row.containsKey('id')) {
+        await _client.from('platform_news').update(row).eq('id', row['id']);
+      } else {
+        await _client.from('platform_news').insert(row);
+      }
+    } on PostgrestException catch (e) {
+      throw AdminPermissionException('تعذّر حفظ الخبر: ${e.message}');
+    }
+  }
 
   @override
   Future<void> deleteNews({
     required String newsId,
     required AdminAccount actor,
-  }) =>
-      throw _deferred;
+  }) async {
+    await _client.from('platform_news').delete().eq('id', newsId);
+  }
 
   @override
   Future<List<AdminServiceRecordItem>> loadAllServiceRecords() async =>

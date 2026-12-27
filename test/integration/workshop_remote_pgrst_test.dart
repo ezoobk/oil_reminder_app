@@ -303,4 +303,17 @@ void main() {
           .having((e) => e.code, 'code', 'workshop_only')),
     );
   }, skip: skip);
+
+  test('a workshop finds the customer\'s cars by their registered phone',
+      () async {
+    final cars = await remote.findCarsByPhone('+218 91 234 5678');
+    expect(cars.map((c) => c.data.carId), contains(carId));
+    expect(cars.first.data.vin, isEmpty);
+    expect(await remote.findCarsByPhone('0912345670'), isEmpty);
+    await expectLater(
+      remote.findCarsByPhone('5678'),
+      throwsA(isA<WorkshopRemoteRejected>()
+          .having((e) => e.code, 'code', 'invalid_phone')),
+    );
+  }, skip: skip);
 }

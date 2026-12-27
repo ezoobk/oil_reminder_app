@@ -35,6 +35,15 @@ class _FakeRemote implements WorkshopRemote {
 
   ResolvedCar? resolved;
   Object? resolveError;
+  List<ResolvedCar> byPhone = const [];
+  final phones = <String>[];
+
+  @override
+  Future<List<ResolvedCar>> findCarsByPhone(String phone) async {
+    phones.add(phone);
+    if (resolveError != null) throw resolveError!;
+    return byPhone;
+  }
 
   @override
   Future<ResolvedCar> resolveCarQr(String token) async {
@@ -417,6 +426,57 @@ void main() {
     await tester.tap(find.text('قراءة بيانات السيارة'));
     await tester.pumpAndSettle();
     expect(find.textContaining('لم نجد سيارة بهذا الرمز'), findsOneWidget);
+  });
+
+  ResolvedCar phoneCar(String id, String model, String plate) => ResolvedCar(
+        data: CarQrData(
+          code: '',
+          carId: id,
+          make: 'كيا',
+          model: model,
+          plate: plate,
+        ),
+      );
+
+  Future<void> searchPhone(WidgetTester tester, String phone) async {
+    final field = find.widgetWithText(TextField, 'رقم هاتف الزبون');
+    await tester.scrollUntilVisible(field, 200,
+        scrollable: find.byType(Scrollable).first);
+    await tester.enterText(field, phone);
+    await tester.tap(find.text('بحث'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('a phone number with one car opens its form', (tester) async {
+    final remote = _FakeRemote()
+      ..byPhone = [phoneCar(_carId, 'سيراتو', '777 ب')];
+    await openScan(tester, remote);
+    await searchPhone(tester, '0912345678');
+    expect(remote.phones, ['0912345678']);
+    expect(find.text('كيا سيراتو'), findsOneWidget);
+  });
+
+  testWidgets('a phone number with two cars asks which one', (tester) async {
+    final remote = _FakeRemote()
+      ..byPhone = [
+        phoneCar(_carId, 'سيراتو', '777 ب'),
+        phoneCar('30000000-0000-0000-0000-000000000009', 'سبورتاج', '888 ج'),
+      ];
+    await openScan(tester, remote);
+    await searchPhone(tester, '0912345678');
+    expect(find.text('أي سيارة؟'), findsOneWidget);
+    await tester.tap(find.text('كيا سبورتاج'));
+    await tester.pumpAndSettle();
+    expect(find.text('كيا سبورتاج'), findsOneWidget);
+    expect(find.text('أي سيارة؟'), findsNothing);
+  });
+
+  testWidgets('no customer with that number says so', (tester) async {
+    final remote = _FakeRemote();
+    await openScan(tester, remote);
+    await searchPhone(tester, '0912345678');
+    expect(
+        find.textContaining('لا يوجد زبون مسجّل بهذا الرقم'), findsOneWidget);
   });
 
   group('loyalty card rules', () {

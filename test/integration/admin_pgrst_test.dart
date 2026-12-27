@@ -11,6 +11,7 @@ import 'package:oil_reminder_app/features/admin/repositories/supabase_admin_repo
 import 'package:oil_reminder_app/features/workshop/models/workshop_models.dart'
     show ShopSubscriptionStatus;
 import 'package:oil_reminder_app/features/workshop/services/workshop_remote.dart';
+import 'package:oil_reminder_app/models/platform_news_item.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 void main() {
@@ -156,6 +157,42 @@ void main() {
       ),
       throwsA(isA<AdminPermissionException>()),
     );
+  }, skip: skip);
+
+  test('news the admin publishes reaches customers; drafts do not', () async {
+    final now = DateTime.now();
+    await repo.saveNews(
+      item: PlatformNewsItem(
+        id: 'news-new',
+        title: 'خبر من الإدارة',
+        summary: 'ملخص',
+        body: 'نص',
+        publishedAt: now.subtract(const Duration(minutes: 1)),
+        updatedAt: now,
+      ),
+      actor: actor,
+    );
+    await repo.saveNews(
+      item: PlatformNewsItem(
+        id: 'news-draft',
+        title: 'مسودة',
+        summary: '',
+        body: '',
+        isPublished: false,
+        publishedAt: now,
+        updatedAt: now,
+      ),
+      actor: actor,
+    );
+    expect(await repo.loadAllNews(), hasLength(2));
+    final custToken = env['ADDAD_CUST_TOKEN'];
+    if (custToken != null) {
+      final rows =
+          await SupabaseClient(url!, 'anon', accessToken: () async => custToken)
+              .from('platform_news')
+              .select('title');
+      expect(rows.map((r) => r['title']), ['خبر من الإدارة']);
+    }
   }, skip: skip);
 
   // Last of both files: it deletes the seeded customer.

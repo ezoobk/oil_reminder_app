@@ -1,5 +1,8 @@
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter/foundation.dart';
+
+import '../config/supabase_config.dart';
 import '../models/platform_news_item.dart';
 
 class PlatformNewsService {
@@ -48,7 +51,28 @@ class PlatformNewsService {
     return [];
   }
 
+  /// Published news. Signed in to the server, it reads `platform_news`
+  /// (what the admin publishes, 0015) and keeps a copy for offline; the
+  /// sample news on the device is only for local demo accounts.
   Future<List<PlatformNewsItem>> loadPublishedNews() async {
+    final client = SupabaseConfig.clientOrNull;
+    if (client != null && client.auth.currentUser != null) {
+      try {
+        final rows = await client
+            .from('platform_news')
+            .select()
+            .eq('is_published', true)
+            .order('is_pinned', ascending: false)
+            .order('published_at', ascending: false)
+            .limit(50)
+            .timeout(const Duration(seconds: 15));
+        final items = [for (final r in rows) PlatformNewsItem.fromRow(r)];
+        await saveAllNews(items);
+        return _sortNews(items);
+      } catch (e) {
+        debugPrint('PlatformNewsService: server news unavailable: $e');
+      }
+    }
     final all = await loadAllNews();
     return all.where((item) => item.isPublished).toList();
   }

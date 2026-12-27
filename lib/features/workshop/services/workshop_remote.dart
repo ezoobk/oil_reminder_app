@@ -23,6 +23,8 @@ class WorkshopRemoteRejected implements Exception {
         'qr_not_found' =>
           'لم نجد سيارة بهذا الرمز. ربما جدّده الزبون: اطلب منه فتح «رمز سيارتك» من جديد.',
         'workshop_only' => 'رموز السيارات تقرؤها حسابات الورش فقط.',
+        'invalid_phone' =>
+          'اكتب رقم الهاتف كاملاً، مثل 0912345678. لا يُبحث بجزء من الرقم.',
         _ => 'رفض الخادم الطلب. حاول مرة أخرى.',
       };
 
@@ -154,6 +156,9 @@ abstract class WorkshopRemote {
   /// Turns a scanned car code (ADD-XXXX-XXXX) into the car to serve.
   Future<ResolvedCar> resolveCarQr(String token);
 
+  /// The cars of the customer registered with this exact phone number.
+  Future<List<ResolvedCar>> findCarsByPhone(String phone);
+
   /// Saves the card's rules on the workshop row; owner only.
   Future<void> saveCardSettings(LoyaltyCardSettings settings);
 
@@ -202,6 +207,7 @@ class SupabaseWorkshopRemote implements WorkshopRemote {
       'invalid_kind',
       'qr_not_found',
       'workshop_only',
+      'invalid_phone',
     ];
     final code = known.firstWhere(
       (k) => e.message.contains(k),
@@ -273,6 +279,21 @@ class SupabaseWorkshopRemote implements WorkshopRemote {
     }
   }
 
+  @override
+  Future<List<ResolvedCar>> findCarsByPhone(String phone) async {
+    try {
+      final res = await _client.rpc('find_customer_cars_by_phone',
+          params: {'p_phone': phone}).timeout(_timeout);
+      return [
+        for (final c in (res as List? ?? const [])) resolvedFromJson('', c),
+      ];
+    } on PostgrestException catch (e) {
+      throw _rejected(e);
+    }
+  }
+
+  /// A car as resolve_car_qr / find_customer_cars_by_phone return it;
+  /// [token] is '' when it was found by phone.
   @visibleForTesting
   static ResolvedCar resolvedFromJson(String token, Object? res) {
     final m = (res as Map).cast<String, dynamic>();

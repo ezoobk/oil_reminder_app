@@ -83,6 +83,45 @@ class PlatformNewsItem {
         'createdByAdminId': createdByAdminId,
       };
 
+  /// A `platform_news` row (migration 0015).
+  factory PlatformNewsItem.fromRow(Map<String, dynamic> r) {
+    final now = DateTime.now();
+    return PlatformNewsItem(
+      id: r['id'] as String,
+      title: (r['title'] as String? ?? '').trim(),
+      summary: (r['summary'] as String? ?? '').trim(),
+      body: (r['body'] as String? ?? '').trim(),
+      category: NewsCategory.fromName(r['category'] as String?),
+      isPublished: r['is_published'] != false,
+      isPinned: r['is_pinned'] == true,
+      publishedAt:
+          DateTime.tryParse(r['published_at'] as String? ?? '')?.toLocal() ??
+              now,
+      updatedAt:
+          DateTime.tryParse(r['updated_at'] as String? ?? '')?.toLocal() ?? now,
+      createdByAdminId: r['created_by'] as String? ?? '',
+    );
+  }
+
+  /// The row to save; [id] only when it is already a server id.
+  Map<String, dynamic> toRow() {
+    final isServerId = RegExp(
+      r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$',
+      caseSensitive: false,
+    ).hasMatch(id);
+    return {
+      if (isServerId) 'id': id,
+      'title': title.trim(),
+      'summary': summary.trim(),
+      'body': body.trim(),
+      'category': category.name,
+      'is_published': isPublished,
+      'is_pinned': isPinned,
+      'published_at': publishedAt.toUtc().toIso8601String(),
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
+    };
+  }
+
   factory PlatformNewsItem.fromJson(Map<String, dynamic> json) {
     final now = DateTime.now();
     return PlatformNewsItem(

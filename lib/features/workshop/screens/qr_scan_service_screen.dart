@@ -46,6 +46,7 @@ class QrScanServiceScreen extends StatefulWidget {
 
 class _QrScanServiceScreenState extends State<QrScanServiceScreen> {
   final _manualInputCtrl = TextEditingController();
+  final _phoneCtrl = TextEditingController();
   final _formKey = GlobalKey<FormState>();
   final _odometerCtrl = TextEditingController();
   final _priceCtrl = TextEditingController();
@@ -105,6 +106,7 @@ class _QrScanServiceScreenState extends State<QrScanServiceScreen> {
   void dispose() {
     _scannerController?.dispose();
     _manualInputCtrl.dispose();
+    _phoneCtrl.dispose();
     _odometerCtrl.dispose();
     _priceCtrl.dispose();
     _notesCtrl.dispose();
@@ -173,6 +175,90 @@ class _QrScanServiceScreenState extends State<QrScanServiceScreen> {
     _applyParsedQrData(parsed);
   }
 
+  Future<void> _applyResolved(ResolvedCar car) async {
+    await _applyParsedQrData(car.data);
+    if (!mounted) return;
+    setState(() {
+      if (car.oilBrand.isNotEmpty) _oilBrand = car.oilBrand;
+      if (car.oilType.isNotEmpty) _oilType = car.oilType;
+      if (car.intervalKm != null) _nextIntervalKm = car.intervalKm!;
+      if (car.intervalMonths != null) {
+        _nextIntervalMonths = car.intervalMonths!;
+      }
+    });
+  }
+
+  /// The customer's registered phone, exactly: the server returns their cars.
+  Future<void> _searchByPhone() async {
+    if (_resolving) return;
+    final phone = _phoneCtrl.text.trim();
+    if (phone.isEmpty) return;
+    final remote = widget.remote;
+    if (remote == null || !remote.isEnabledFor(widget.workshop.id)) {
+      setState(() => _scanError =
+          'البحث بالهاتف يعمل عبر الخادم. سجّل الدخول بحساب الورشة وأنت متصل بالإنترنت.');
+      return;
+    }
+    setState(() {
+      _resolving = true;
+      _scanError = null;
+    });
+    try {
+      final cars = await remote.findCarsByPhone(phone);
+      if (!mounted) return;
+      if (cars.isEmpty) {
+        setState(() => _scanError =
+            'لا يوجد زبون مسجّل بهذا الرقم، أو ليس له سيارة في التطبيق بعد.');
+        return;
+      }
+      // The search is over while the person chooses.
+      setState(() => _resolving = false);
+      final car = cars.length == 1 ? cars.single : await _pickCar(cars);
+      if (car == null || !mounted) return;
+      setState(() => _showCamera = false);
+      await _applyResolved(car);
+    } on WorkshopRemoteRejected catch (e) {
+      if (mounted) setState(() => _scanError = e.arabicMessage);
+    } catch (_) {
+      if (mounted) {
+        setState(() => _scanError =
+            'تعذّر الاتصال بالخادم للبحث. تأكد من الإنترنت وحاول مجدداً.');
+      }
+    } finally {
+      if (mounted) setState(() => _resolving = false);
+    }
+  }
+
+  Future<ResolvedCar?> _pickCar(List<ResolvedCar> cars) {
+    return showModalBottomSheet<ResolvedCar>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Text(
+                'أي سيارة؟',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+              ),
+            ),
+            for (final c in cars)
+              ListTile(
+                leading: const Icon(Icons.directions_car_outlined),
+                title: Text(c.data.displayCarName),
+                subtitle: c.data.plate.isEmpty
+                    ? null
+                    : Text('اللوحة ${c.data.plate}'),
+                onTap: () => Navigator.pop(ctx, c),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
   /// The car code means nothing by itself: the server says which car it is.
   Future<void> _resolveToken(String token) async {
     if (_resolving) return;
@@ -190,16 +276,7 @@ class _QrScanServiceScreenState extends State<QrScanServiceScreen> {
     try {
       final car = await remote.resolveCarQr(token);
       if (!mounted) return;
-      await _applyParsedQrData(car.data);
-      if (!mounted) return;
-      setState(() {
-        if (car.oilBrand.isNotEmpty) _oilBrand = car.oilBrand;
-        if (car.oilType.isNotEmpty) _oilType = car.oilType;
-        if (car.intervalKm != null) _nextIntervalKm = car.intervalKm!;
-        if (car.intervalMonths != null) {
-          _nextIntervalMonths = car.intervalMonths!;
-        }
-      });
+      await _applyResolved(car);
     } on WorkshopRemoteRejected catch (e) {
       if (mounted) setState(() => _scanError = e.arabicMessage);
     } catch (_) {
@@ -551,7 +628,7 @@ class _QrScanServiceScreenState extends State<QrScanServiceScreen> {
                   minLines: 1,
                   decoration: const InputDecoration(
                     labelText: 'كود السيارة أو محتوى QR',
-                    hintText: 'مثال: CAR-2023-XXXXXX أو {"username":...}',
+                    hintText: 'مثال: ADD-7KQ4-M2XP',
                     prefixIcon: Icon(Icons.qr_code),
                   ),
                 ),
@@ -560,6 +637,59 @@ class _QrScanServiceScreenState extends State<QrScanServiceScreen> {
                   onPressed: () => _handleRawCode(_manualInputCtrl.text),
                   icon: const Icon(Icons.search),
                   label: const Text('قراءة بيانات السيارة'),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Card(
+          elevation: 0,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+            side: BorderSide(color: colorScheme.outlineVariant),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'أو ابحث برقم هاتف الزبون',
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'الرقم المسجّل في حسابه كاملاً. تظهر سياراته لتختار منها.',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: _phoneCtrl,
+                  keyboardType: TextInputType.phone,
+                  textDirection: TextDirection.ltr,
+                  decoration: const InputDecoration(
+                    labelText: 'رقم هاتف الزبون',
+                    hintText: '0912345678',
+                    prefixIcon: Icon(Icons.phone_outlined),
+                  ),
+                  onSubmitted: (_) => _searchByPhone(),
+                ),
+                const SizedBox(height: 12),
+                FilledButton.tonalIcon(
+                  onPressed: _resolving ? null : _searchByPhone,
+                  icon: _resolving
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.person_search_outlined),
+                  label: const Text('بحث'),
                 ),
               ],
             ),
