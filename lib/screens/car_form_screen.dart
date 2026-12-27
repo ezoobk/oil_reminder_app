@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../models/oil_reminder_config.dart';
@@ -627,14 +628,17 @@ class _CarFormScreenState extends State<CarFormScreen> {
                         setState(() => _weeklyCheckIn = value),
                   ),
                   const SizedBox(height: 16),
-                  OutlinedButton.icon(
-                    onPressed: _testAlarm,
-                    icon: const Icon(Icons.notifications_active_outlined),
-                    label: const Text('تجربة التنبيه الآن'),
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size.fromHeight(48),
+                  if (kIsWeb)
+                    const _WebReminderNote()
+                  else
+                    OutlinedButton.icon(
+                      onPressed: _testAlarm,
+                      icon: const Icon(Icons.notifications_active_outlined),
+                      label: const Text('تجربة التنبيه الآن'),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(48),
+                      ),
                     ),
-                  ),
                 ]),
                 _NumberedSection(
                     number: 4,
@@ -862,6 +866,30 @@ class _NumberedSection extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// On the web the phone does not ring: say so, and point to the calendar.
+class _WebReminderNote extends StatelessWidget {
+  const _WebReminderNote();
+
+  @override
+  Widget build(BuildContext context) {
+    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(Icons.info_outline, size: 18, color: muted),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            'في نسخة الويب لا يرنّ التنبيه: يظهر موعدك في الرئيسية حين تفتح التطبيق. '
+            'لتنبيه على هاتفك اضغط «إضافة الموعد للتقويم» في الرئيسية، أو استعمل تطبيق Android.',
+            style: TextStyle(fontSize: 12, color: muted, height: 1.6),
+          ),
+        ),
+      ],
     );
   }
 }

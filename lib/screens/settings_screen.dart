@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import '../services/remote_auth_service.dart';
 import '../widgets/change_password_dialog.dart';
@@ -324,7 +325,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 children: [
                   row(
                     title: 'الإشعارات',
-                    subtitle: 'مواعيد الزيت والوثائق والمنبهات',
+                    subtitle: kIsWeb
+                        ? 'تعمل في تطبيق Android. على الويب أضف الموعد للتقويم من الرئيسية'
+                        : 'مواعيد الزيت والوثائق والمنبهات',
                     onTap: () => widget.onProfileChanged(
                       profile.copyWith(
                         notificationsEnabled: !profile.notificationsEnabled,

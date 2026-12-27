@@ -1,5 +1,5 @@
-# GitHub Pages: the privacy policy (same link as before) and the admin panel
-# under /admin/. Admin pages need an admin account to show anything; the
+# GitHub Pages: the privacy policy (same link as before), the admin panel
+# under /admin/ and the app itself under /app/ (Add to Home Screen on iPhone). Admin pages need an admin account to show anything; the
 # Supabase values are the public URL and publishable key (repo secrets).
 # One-time setup (repo Settings): Pages → Source: GitHub Actions, and
 # Environments → github-pages → allow the branch this runs from.
@@ -57,11 +57,26 @@ jobs:
           # Its own title, and kept out of search engines.
           sed -i 's#<title>[^<]*</title>#<title>عدّاد — لوحة الإدارة</title><meta name="robots" content="noindex, nofollow">#' build/web/index.html
 
+      - name: Build the app for the web (installable on iPhone)
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
+        run: |
+          mv build/web build/admin-web
+          base="/${GITHUB_REPOSITORY#*/}/app/"
+          flutter build web -t lib/main.dart --release \
+            --base-href "$base" --no-web-resources-cdn \
+            --dart-define=SUPABASE_URL="$SUPABASE_URL" \
+            --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY" \
+            --dart-define=SENTRY_DSN="$SENTRY_DSN"
+
       - name: Assemble the site
         run: |
           mkdir -p site
           cp -r docs/. site/
-          cp -r build/web site/admin
+          cp -r build/admin-web site/admin
+          cp -r build/web site/app
           touch site/.nojekyll
 
       - uses: actions/upload-pages-artifact@v4
