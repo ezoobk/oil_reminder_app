@@ -1,9 +1,9 @@
 -- اختبار حذف الحساب (0012). على قاعدة فارغة بعد كل الهجرات.
 \set ON_ERROR_STOP on
 insert into auth.users (id, email, raw_user_meta_data) values
- ('00000000-0000-0000-0000-0000000000d7','dc@x','{"username":"del_cust","role":"customer"}'),
- ('00000000-0000-0000-0000-0000000000d8','do@x','{"username":"del_other","role":"customer"}'),
- ('00000000-0000-0000-0000-0000000000d9','dw@x','{"username":"del_shop","role":"workshop","shop_name":"ورشة الحذف"}');
+ ('00000000-0000-0000-0000-0000000000d7','dc@x','{"username":"del_cust","role":"customer","phone":"0920000113"}'),
+ ('00000000-0000-0000-0000-0000000000d8','do@x','{"username":"del_other","role":"customer","phone":"0920000114"}'),
+ ('00000000-0000-0000-0000-0000000000d9','dw@x','{"username":"del_shop","role":"workshop","shop_name":"ورشة الحذف","phone":"0920000115"}');
 update workshops set status = 'active';
 
 create function pg_temp.check_that(ok boolean, label text) returns void language plpgsql as

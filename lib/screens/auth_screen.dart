@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../services/phone_number.dart';
 import '../theme/addad_theme.dart';
 import '../widgets/addad_brand.dart';
 import '../config/feature_flags.dart';
@@ -519,9 +520,12 @@ class _AuthScreenState extends State<AuthScreen> {
                                           child: TextFormField(
                                             controller: _phoneCtrl,
                                             keyboardType: TextInputType.phone,
+                                            textDirection: TextDirection.ltr,
                                             decoration: const InputDecoration(
-                                              labelText: 'الجوال (اختياري)',
+                                              labelText: 'رقم الجوال *',
+                                              hintText: '0912345678',
                                             ),
+                                            validator: PhoneNumber.validate,
                                           ),
                                         ),
                                         const SizedBox(width: 10),

@@ -1,9 +1,9 @@
 -- اختبار كلمة المرور المؤقتة (0013). على قاعدة فارغة بعد كل الهجرات.
 \set ON_ERROR_STOP on
 insert into auth.users (id, email, raw_user_meta_data) values
- ('00000000-0000-0000-0000-0000000000a5','pa@x','{"username":"pw_admin","role":"customer"}'),
- ('00000000-0000-0000-0000-0000000000a6','pc@x','{"username":"pw_cust","role":"customer"}'),
- ('00000000-0000-0000-0000-0000000000a7','pb@x','{"username":"pw_admin2","role":"customer"}');
+ ('00000000-0000-0000-0000-0000000000a5','pa@x','{"username":"pw_admin","role":"customer","phone":"0920000107"}'),
+ ('00000000-0000-0000-0000-0000000000a6','pc@x','{"username":"pw_cust","role":"customer","phone":"0920000108"}'),
+ ('00000000-0000-0000-0000-0000000000a7','pb@x','{"username":"pw_admin2","role":"customer","phone":"0920000109"}');
 update profiles set role = 'admin' where username in ('pw_admin', 'pw_admin2');
 insert into auth.sessions (user_id) values ('00000000-0000-0000-0000-0000000000a6');
 

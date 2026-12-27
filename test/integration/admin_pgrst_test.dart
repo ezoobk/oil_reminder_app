@@ -195,6 +195,24 @@ void main() {
     }
   }, skip: skip);
 
+  test('a phone another account uses is refused when editing the profile',
+      () async {
+    final custToken = env['ADDAD_CUST_TOKEN'];
+    if (custToken == null) return;
+    final cust =
+        SupabaseClient(url!, 'anon', accessToken: () async => custToken);
+    const me = '00000000-0000-0000-0000-0000000000a1';
+    final taken = (await repo.loadUsers())
+        .firstWhere((u) => u.account.username != 'cust_one')
+        .account
+        .profile
+        .phoneNumber;
+    await expectLater(
+      cust.from('profiles').update({'phone': taken}).eq('id', me),
+      throwsA(isA<PostgrestException>().having((e) => e.code, 'code', '23505')),
+    );
+  }, skip: skip);
+
   // Last of both files: it deletes the seeded customer.
   test('the customer deletes their account; nobody else is touched', () async {
     final custToken = env['ADDAD_CUST_TOKEN'];

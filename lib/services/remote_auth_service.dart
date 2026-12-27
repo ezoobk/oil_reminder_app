@@ -253,6 +253,42 @@ class RemoteAuthService {
     }
   }
 
+  /// Saves the account's name, phone and city on the server. Returns an
+  /// Arabic error, or null when saved.
+  Future<String?> updateProfile({
+    required String displayName,
+    required String phone,
+    required String city,
+  }) async {
+    final uid = _client.auth.currentUser?.id;
+    if (uid == null) return 'سجّل الدخول من جديد ثم حاول';
+    try {
+      await _client.from('profiles').update({
+        'display_name': displayName.trim(),
+        'phone': phone.trim(),
+        'city': city.trim(),
+      }).eq('id', uid);
+      return null;
+    } on PostgrestException catch (e) {
+      return profileErrorMessage(e.code, e.message);
+    } catch (e) {
+      debugPrint('RemoteAuthService.updateProfile failed: $e');
+      return 'تعذّر الاتصال بالخادم، تحقق من الإنترنت';
+    }
+  }
+
+  @visibleForTesting
+  static String profileErrorMessage(String? code, String message) {
+    if (code == '23505' || message.contains('profiles_phone_unique')) {
+      return 'هذا الرقم مسجّل لحساب آخر';
+    }
+    if (message.contains('phone_required')) return 'رقم الجوال مطلوب';
+    if (message.contains('invalid_phone')) {
+      return 'رقم جوال غير صحيح، مثل 0912345678';
+    }
+    return 'تعذّر حفظ البيانات: $message';
+  }
+
   Future<RemoteProfile?> fetchCurrentProfile() async {
     final user = _client.auth.currentUser;
     if (user == null) return null;
@@ -298,9 +334,13 @@ class RemoteAuthService {
   String _mapAuthError(AuthException e) {
     final message = e.message.toLowerCase();
     if (message.contains('already registered') ||
-        message.contains('already exists') ||
-        message.contains('database error saving new user')) {
+        message.contains('already exists')) {
       return 'اسم المستخدم مستخدم بالفعل، اختر اسماً آخر';
+    }
+    // The database refused the profile: a username or phone already used
+    // by another account (0016), which Auth reports only as this.
+    if (message.contains('database error saving new user')) {
+      return 'اسم المستخدم أو رقم الجوال مسجّل لحساب آخر';
     }
     if (message.contains('invalid login') ||
         message.contains('invalid credentials')) {

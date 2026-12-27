@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import '../../../widgets/missing_phone_prompt.dart';
+import '../../../services/remote_auth_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../models/user_settings.dart';
 import '../../../services/reminder_calculator.dart';
@@ -166,6 +168,29 @@ class _WorkshopShellState extends State<WorkshopShell>
       _staffAccounts = staff;
       _loading = false;
     });
+    WidgetsBinding.instance.addPostFrameCallback((_) => _askPhoneIfMissing());
+  }
+
+  /// Accounts from before the phone was required (0016) add it now.
+  Future<void> _askPhoneIfMissing() async {
+    final profile = _account.profile;
+    if (!mounted ||
+        !_onServer ||
+        !RemoteAuthService.instance.hasSession ||
+        profile.phoneNumber.trim().isNotEmpty) {
+      return;
+    }
+    final phone = await askForMissingPhone(
+      context,
+      displayName: profile.displayName,
+      city: profile.city,
+    );
+    if (phone == null || !mounted) return;
+    final updated =
+        _account.copyWith(profile: profile.copyWith(phoneNumber: phone));
+    setState(() => _account = updated);
+    await _accountStorage.updateAccount(updated);
+    widget.onAccountUpdated(updated);
   }
 
   /// Reads records, customers and rules from the server and keeps a copy on

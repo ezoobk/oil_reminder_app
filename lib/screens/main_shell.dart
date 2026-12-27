@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../widgets/missing_phone_prompt.dart';
+import '../services/remote_auth_service.dart';
 import '../config/feature_flags.dart';
 import '../models/oil_reminder_config.dart';
 import '../models/user_settings.dart';
@@ -191,6 +193,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         _loading = false;
       });
       widget.onThemePreferenceChanged?.call(profile.themePreference);
+      WidgetsBinding.instance.addPostFrameCallback((_) => _askPhoneIfMissing());
       if (profile.notificationsEnabled) {
         await NotificationService.instance.requestPermissions();
       }
@@ -211,6 +214,23 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         }
         _loading = false;
       });
+    }
+  }
+
+  /// Accounts from before the phone was required (0016) add it now.
+  Future<void> _askPhoneIfMissing() async {
+    if (!mounted ||
+        !RemoteAuthService.instance.hasSession ||
+        _profile.phoneNumber.trim().isNotEmpty) {
+      return;
+    }
+    final phone = await askForMissingPhone(
+      context,
+      displayName: _profile.displayName,
+      city: _profile.city,
+    );
+    if (phone != null && mounted) {
+      await _saveProfile(_profile.copyWith(phoneNumber: phone));
     }
   }
 

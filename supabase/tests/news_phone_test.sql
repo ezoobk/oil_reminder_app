@@ -1,10 +1,10 @@
 -- اختبار الأخبار وبحث الهاتف (0015). على قاعدة فارغة بعد كل الهجرات.
 \set ON_ERROR_STOP on
 insert into auth.users (id, email, raw_user_meta_data) values
- ('00000000-0000-0000-0000-0000000000c5','na@x','{"username":"news_admin","role":"customer"}'),
+ ('00000000-0000-0000-0000-0000000000c5','na@x','{"username":"news_admin","role":"customer","phone":"0920000110"}'),
  ('00000000-0000-0000-0000-0000000000c6','nc@x','{"username":"phone_cust","role":"customer","phone":"+218 91 234 5678"}'),
- ('00000000-0000-0000-0000-0000000000c7','nw@x','{"username":"phone_shop","role":"workshop","shop_name":"ورشة الهاتف"}'),
- ('00000000-0000-0000-0000-0000000000c8','np@x','{"username":"phone_pend","role":"workshop","shop_name":"ورشة تنتظر"}');
+ ('00000000-0000-0000-0000-0000000000c7','nw@x','{"username":"phone_shop","role":"workshop","shop_name":"ورشة الهاتف","phone":"0920000111"}'),
+ ('00000000-0000-0000-0000-0000000000c8','np@x','{"username":"phone_pend","role":"workshop","shop_name":"ورشة تنتظر","phone":"0920000112"}');
 update profiles set role = 'admin' where username = 'news_admin';
 update profiles set phone = '+218 91 234 5678' where username = 'phone_cust';
 update workshops set status = 'active' where shop_name = 'ورشة الهاتف';

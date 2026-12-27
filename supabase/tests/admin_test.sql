@@ -1,9 +1,9 @@
 -- اختبار لوحة الإدارة. يُشغَّل على قاعدة فارغة بعد كل الهجرات. يتوقف عند أول خطأ.
 \set ON_ERROR_STOP on
 insert into auth.users (id, email, raw_user_meta_data) values
- ('00000000-0000-0000-0000-0000000000d1','a@x','{"username":"boss","role":"customer"}'),
- ('00000000-0000-0000-0000-0000000000d2','w@x','{"username":"shop_x","role":"workshop","shop_name":"ورشة س"}'),
- ('00000000-0000-0000-0000-0000000000d3','c@x','{"username":"cust_x","role":"customer"}');
+ ('00000000-0000-0000-0000-0000000000d1','a@x','{"username":"boss","role":"customer","phone":"0920000128"}'),
+ ('00000000-0000-0000-0000-0000000000d2','w@x','{"username":"shop_x","role":"workshop","shop_name":"ورشة س","phone":"0920000129"}'),
+ ('00000000-0000-0000-0000-0000000000d3','c@x','{"username":"cust_x","role":"customer","phone":"0920000130"}');
 update profiles set role = 'admin' where username = 'boss';
 
 create function pg_temp.check_that(ok boolean, label text) returns void language plpgsql as

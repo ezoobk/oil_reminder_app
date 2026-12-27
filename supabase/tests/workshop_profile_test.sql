@@ -1,9 +1,9 @@
 -- اختبار ملف الورشة (0010). على قاعدة فارغة بعد كل الهجرات.
 \set ON_ERROR_STOP on
 insert into auth.users (id, email, raw_user_meta_data) values
- ('00000000-0000-0000-0000-0000000000c1','pc@x','{"username":"prof_cust","role":"customer"}'),
- ('00000000-0000-0000-0000-0000000000c9','pw@x','{"username":"prof_shop","role":"workshop","shop_name":"ورشة الملف"}'),
- ('00000000-0000-0000-0000-0000000000c8','po@x','{"username":"prof_other","role":"workshop","shop_name":"ورشة أخرى"}');
+ ('00000000-0000-0000-0000-0000000000c1','pc@x','{"username":"prof_cust","role":"customer","phone":"0920000101"}'),
+ ('00000000-0000-0000-0000-0000000000c9','pw@x','{"username":"prof_shop","role":"workshop","shop_name":"ورشة الملف","phone":"0920000102"}'),
+ ('00000000-0000-0000-0000-0000000000c8','po@x','{"username":"prof_other","role":"workshop","shop_name":"ورشة أخرى","phone":"0920000103"}');
 update workshops set status = 'active';
 
 create function pg_temp.check_that(ok boolean, label text) returns void language plpgsql as

@@ -1,9 +1,9 @@
 -- اختبار الصلاحيات والمزامنة. يتوقف عند أول خطأ.
 \set ON_ERROR_STOP on
 insert into auth.users (id, email, raw_user_meta_data) values
- ('00000000-0000-0000-0000-00000000000a','a@x','{"username":"user_a","role":"customer"}'),
- ('00000000-0000-0000-0000-00000000000b','b@x','{"username":"user_b","role":"admin"}'),
- ('00000000-0000-0000-0000-00000000000c','c@x','{"username":"shop_c","role":"workshop","shop_name":"ورشة ج"}');
+ ('00000000-0000-0000-0000-00000000000a','a@x','{"username":"user_a","role":"customer","phone":"0920000133"}'),
+ ('00000000-0000-0000-0000-00000000000b','b@x','{"username":"user_b","role":"admin","phone":"0920000134"}'),
+ ('00000000-0000-0000-0000-00000000000c','c@x','{"username":"shop_c","role":"workshop","shop_name":"ورشة ج","phone":"0920000135"}');
 
 create function pg_temp.check_that(ok boolean, label text) returns void language plpgsql as
 $$ begin if ok is not true then raise exception 'FAILED: %', label; end if; raise notice 'ok: %', label; end $$;

@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import '../services/remote_auth_service.dart';
+import '../services/phone_number.dart';
 import '../widgets/change_password_dialog.dart';
 import '../widgets/delete_account_dialog.dart';
 import '../config/app_info.dart';
@@ -67,11 +68,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   TextFormField(
                     controller: phoneCtrl,
                     keyboardType: TextInputType.phone,
+                    textDirection: TextDirection.ltr,
                     decoration: const InputDecoration(
-                      labelText: 'رقم الجوال (اختياري)',
+                      labelText: 'رقم الجوال *',
+                      hintText: '0912345678',
                       prefixIcon: Icon(Icons.phone_outlined),
                       border: OutlineInputBorder(),
                     ),
+                    validator: PhoneNumber.validate,
                   ),
                   const SizedBox(height: 12),
                   TextFormField(
@@ -120,9 +124,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
       },
     );
 
-    if (saved != null) {
-      widget.onProfileChanged(saved);
+    if (saved == null) return;
+    // On the server first: it refuses a number another account uses.
+    final remote = RemoteAuthService.instance;
+    if (remote.hasSession) {
+      final error = await remote.updateProfile(
+        displayName: saved.displayName,
+        phone: saved.phoneNumber,
+        city: saved.city,
+      );
+      if (error != null) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(error), behavior: SnackBarBehavior.floating),
+        );
+        return;
+      }
     }
+    widget.onProfileChanged(saved);
   }
 
   Future<void> _pickDefaultTime() async {

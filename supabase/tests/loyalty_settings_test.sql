@@ -2,9 +2,9 @@
 \set ON_ERROR_STOP on
 
 insert into auth.users (id, email, raw_user_meta_data) values
- ('00000000-0000-0000-0000-0000000000e1','e1@x','{"username":"card_cust","role":"customer"}'),
- ('00000000-0000-0000-0000-0000000000e2','e2@x','{"username":"card_other","role":"customer"}'),
- ('00000000-0000-0000-0000-0000000000e9','e9@x','{"username":"card_shop","role":"workshop","shop_name":"ورشة البطاقة"}');
+ ('00000000-0000-0000-0000-0000000000e1','e1@x','{"username":"card_cust","role":"customer","phone":"0920000104"}'),
+ ('00000000-0000-0000-0000-0000000000e2','e2@x','{"username":"card_other","role":"customer","phone":"0920000105"}'),
+ ('00000000-0000-0000-0000-0000000000e9','e9@x','{"username":"card_shop","role":"workshop","shop_name":"ورشة البطاقة","phone":"0920000106"}');
 update workshops set status = 'active' where shop_name = 'ورشة البطاقة';
 
 create function pg_temp.check_that(ok boolean, label text) returns void language plpgsql as

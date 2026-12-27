@@ -1,8 +1,8 @@
 -- اختبار رموز الأجهزة. على قاعدة فارغة بعد كل الهجرات.
 \set ON_ERROR_STOP on
 insert into auth.users (id, email, raw_user_meta_data) values
- ('00000000-0000-0000-0000-0000000000f1','p1@x','{"username":"push_one","role":"customer"}'),
- ('00000000-0000-0000-0000-0000000000f2','p2@x','{"username":"push_two","role":"customer"}');
+ ('00000000-0000-0000-0000-0000000000f1','p1@x','{"username":"push_one","role":"customer","phone":"0920000131"}'),
+ ('00000000-0000-0000-0000-0000000000f2','p2@x','{"username":"push_two","role":"customer","phone":"0920000132"}');
 create function pg_temp.check_that(ok boolean, label text) returns void language plpgsql as
 $$ begin if ok is not true then raise exception 'FAILED: %', label; end if; raise notice 'ok: %', label; end $$;
 create function pg_temp.fails(stmt text, label text) returns void language plpgsql as

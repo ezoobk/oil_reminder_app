@@ -3,11 +3,11 @@
 \set ON_ERROR_STOP on
 
 insert into auth.users (id, email, raw_user_meta_data) values
- ('00000000-0000-0000-0000-0000000000a1','c1@x','{"username":"cust_one","role":"customer"}'),
- ('00000000-0000-0000-0000-0000000000a2','c2@x','{"username":"cust_two","role":"customer"}'),
- ('00000000-0000-0000-0000-0000000000b1','w1@x','{"username":"shop_one","role":"workshop","shop_name":"ورشة أ"}'),
- ('00000000-0000-0000-0000-0000000000b2','w2@x','{"username":"shop_two","role":"workshop","shop_name":"ورشة ب"}'),
- ('00000000-0000-0000-0000-0000000000b3','w3@x','{"username":"shop_new","role":"workshop","shop_name":"ورشة جديدة"}');
+ ('00000000-0000-0000-0000-0000000000a1','c1@x','{"username":"cust_one","role":"customer","phone":"0920000123"}'),
+ ('00000000-0000-0000-0000-0000000000a2','c2@x','{"username":"cust_two","role":"customer","phone":"0920000124"}'),
+ ('00000000-0000-0000-0000-0000000000b1','w1@x','{"username":"shop_one","role":"workshop","shop_name":"ورشة أ","phone":"0920000125"}'),
+ ('00000000-0000-0000-0000-0000000000b2','w2@x','{"username":"shop_two","role":"workshop","shop_name":"ورشة ب","phone":"0920000126"}'),
+ ('00000000-0000-0000-0000-0000000000b3','w3@x','{"username":"shop_new","role":"workshop","shop_name":"ورشة جديدة","phone":"0920000127"}');
 
 -- الإدارة تفعّل الورشتين الأوليين؛ الثالثة تبقى بانتظار الموافقة.
 update workshops set status = 'active' where shop_name in ('ورشة أ', 'ورشة ب');

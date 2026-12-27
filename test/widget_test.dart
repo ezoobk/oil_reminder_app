@@ -604,7 +604,7 @@ void main() {
       'خالد العتيبي',
     );
     await tester.enterText(
-      find.widgetWithText(TextFormField, 'رقم الجوال (اختياري)'),
+      find.widgetWithText(TextFormField, 'رقم الجوال *'),
       '0551112233',
     );
     await tester.enterText(
@@ -935,6 +935,10 @@ void main() {
       'pass1234',
     );
 
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'رقم الجوال *'),
+      '0913334455',
+    );
     await tester.ensureVisible(find.text('إنشاء الحساب والدخول'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('إنشاء الحساب والدخول'));

@@ -1,10 +1,10 @@
 -- اختبار رمز QR المعتم (0014). على قاعدة فارغة بعد كل الهجرات.
 \set ON_ERROR_STOP on
 insert into auth.users (id, email, raw_user_meta_data) values
- ('00000000-0000-0000-0000-0000000000f5','qc@x','{"username":"qr_cust","role":"customer"}'),
- ('00000000-0000-0000-0000-0000000000f6','qo@x','{"username":"qr_other","role":"customer"}'),
- ('00000000-0000-0000-0000-0000000000f7','qw@x','{"username":"qr_shop","role":"workshop","shop_name":"ورشة الرمز"}'),
- ('00000000-0000-0000-0000-0000000000f8','qp@x','{"username":"qr_pending","role":"workshop","shop_name":"ورشة بانتظار"}');
+ ('00000000-0000-0000-0000-0000000000f5','qc@x','{"username":"qr_cust","role":"customer","phone":"0920000119"}'),
+ ('00000000-0000-0000-0000-0000000000f6','qo@x','{"username":"qr_other","role":"customer","phone":"0920000120"}'),
+ ('00000000-0000-0000-0000-0000000000f7','qw@x','{"username":"qr_shop","role":"workshop","shop_name":"ورشة الرمز","phone":"0920000121"}'),
+ ('00000000-0000-0000-0000-0000000000f8','qp@x','{"username":"qr_pending","role":"workshop","shop_name":"ورشة بانتظار","phone":"0920000122"}');
 update workshops set status = 'active' where shop_name = 'ورشة الرمز';
 
 create function pg_temp.check_that(ok boolean, label text) returns void language plpgsql as
