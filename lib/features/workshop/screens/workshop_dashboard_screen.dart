@@ -243,6 +243,7 @@ class WorkshopDashboardScreen extends StatelessWidget {
               ],
             ),
           ),
+          if (!workshop.isCertified) const _PendingActivationBanner(),
           Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
@@ -454,6 +455,56 @@ class _EmptyRecent extends StatelessWidget {
             style: theme.textTheme.bodyMedium?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
               height: 1.6,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A new workshop waits for the admin: say so before it tries to record.
+class _PendingActivationBanner extends StatelessWidget {
+  const _PendingActivationBanner();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AddadColors.statusSoonBg,
+        borderRadius: BorderRadius.circular(16),
+        border:
+            Border.all(color: AddadColors.statusSoon.withValues(alpha: 0.4)),
+      ),
+      child: const Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.hourglass_top_rounded, color: AddadColors.statusSoonText),
+          SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'حسابك بانتظار التفعيل',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    color: AddadColors.statusSoonText,
+                  ),
+                ),
+                SizedBox(height: 4),
+                Text(
+                  'تراجع إدارة عدّاد بيانات ورشتك وتفعّل الحساب، وغالباً نتواصل معك على رقم الجوال المسجّل. '
+                  'حتى ذلك الحين يمكنك تجهيز بطاقة الولاء وملف الورشة، لكن تسجيل تغييرات الزيت يبدأ بعد التفعيل.',
+                  style: TextStyle(
+                    fontSize: 13,
+                    height: 1.6,
+                    color: AddadColors.statusSoonText,
+                  ),
+                ),
+              ],
             ),
           ),
         ],

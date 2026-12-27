@@ -241,6 +241,9 @@ void main() {
     expect(remote.vehicles.keys, [good.id]);
     expect(result.pendingCount, 2);
     expect((await cars()).map((c) => c.id), [bad.id, good.id]);
+    // Reported as refused, not as waiting for a connection.
+    expect(result.reachedServer, isTrue);
+    expect(result.refusedCarIds, {bad.id});
   });
 
   test('an edit made while the car is being sent is not lost', () async {

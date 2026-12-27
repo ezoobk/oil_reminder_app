@@ -143,7 +143,7 @@ void main() {
       'كامري',
     );
     await tester.enterText(
-      find.widgetWithText(TextFormField, 'سنة الصنع *'),
+      find.widgetWithText(TextFormField, 'السنة *'),
       '2024',
     );
     await tester.enterText(
@@ -414,7 +414,7 @@ void main() {
       'إلنترا',
     );
     await tester.enterText(
-      find.widgetWithText(TextFormField, 'سنة الصنع *'),
+      find.widgetWithText(TextFormField, 'السنة *'),
       '2023',
     );
 
@@ -473,7 +473,7 @@ void main() {
     expect(savedCar!.make, 'هيونداي (Hyundai)');
     expect(savedCar!.model, 'إلنترا');
     expect(savedCar!.manufactureYear, 2023);
-    expect(savedCar!.carName, 'هيونداي (Hyundai) إلنترا 2023');
+    expect(savedCar!.carName, 'هيونداي إلنترا 2023');
     expect(savedCar!.plateNumber, 'د هـ و 5678');
     expect(savedCar!.vin, 'KMHD84LF8PU123456');
     expect(savedCar!.insuranceExpiryDate, isNotNull);
@@ -766,7 +766,7 @@ void main() {
 
     // Dashboard starts with 2 default cars and an active custom reminder banner.
     expect(_pagerAt(1, 2), findsOneWidget);
-    expect(find.text('تويوتا (Toyota) كامري 2023'), findsWidgets);
+    expect(find.text('تويوتا كامري 2023'), findsWidgets);
     expect(find.text('منبهات مخصصة نشطة: 1'), findsOneWidget);
 
     // Tapping the banner on Card 1 opens popup with seeded reminder.
@@ -783,7 +783,7 @@ void main() {
     await tester.drag(find.byType(PageView), const Offset(600, 0));
     await tester.pumpAndSettle();
     expect(_pagerAt(2, 2), findsOneWidget);
-    expect(find.text('هيونداي (Hyundai) إلنترا 2021'), findsWidgets);
+    expect(find.text('هيونداي إلنترا 2021'), findsWidgets);
     expect(find.text('منبهات مخصصة: 1 يقترب موعده'), findsOneWidget);
 
     // Tapping the banner on Card 2 opens popup with seeded reminder.
@@ -859,7 +859,7 @@ void main() {
       'صني',
     );
     await tester.enterText(
-      find.widgetWithText(TextFormField, 'سنة الصنع *'),
+      find.widgetWithText(TextFormField, 'السنة *'),
       '2022',
     );
 

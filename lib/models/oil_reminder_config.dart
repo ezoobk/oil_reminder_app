@@ -214,13 +214,32 @@ class OilReminderConfig {
   String? get currentOdometerPhoto =>
       odometerPhotoKm == currentKm ? odometerPhotoPath : null;
 
+  /// No car reaches this; anything above is a typing slip.
+  static const int maxOdometerKm = 2000000;
+
+  /// Arabic error for an odometer field, or null when it is valid.
+  static String? odometerError(String? raw) {
+    final v = int.tryParse((raw ?? '').trim());
+    if (v == null || v < 0) return 'أدخل رقماً صحيحاً';
+    if (v > maxOdometerKm) return 'رقم كبير جداً، راجعه (الحد 2,000,000 كم)';
+    return null;
+  }
+
+  /// The make list shows «هيونداي (Hyundai)» to help pick; names keep only
+  /// the Arabic: «هيونداي إلنترا 2019».
+  static String cleanCarName(String name) => name
+      .replaceAll(RegExp(r'\s*\([A-Za-z][A-Za-z .&\-]*\)'), '')
+      .replaceAll(RegExp(r'\s{2,}'), ' ')
+      .trim();
+
   static String composeCarName({
     required String make,
     required String model,
     int? manufactureYear,
   }) {
+    final arabicMake = cleanCarName(make);
     final parts = [
-      if (make.trim().isNotEmpty) make.trim(),
+      if (arabicMake.isNotEmpty) arabicMake,
       if (model.trim().isNotEmpty) model.trim(),
       if (manufactureYear != null) '$manufactureYear',
     ];
@@ -506,7 +525,7 @@ class OilReminderConfig {
           ? (json['id'] as String).trim()
           : 'car-${now.microsecondsSinceEpoch}',
       carName: rawCarName.isNotEmpty
-          ? rawCarName
+          ? cleanCarName(rawCarName)
           : (composed.isNotEmpty ? composed : 'سيارتي'),
       make: make,
       model: model,

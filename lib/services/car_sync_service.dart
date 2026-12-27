@@ -77,7 +77,12 @@ class CarSyncResult {
     this.mergedCars,
     this.pendingCount = 0,
     this.reachedServer = false,
+    this.refusedCarIds = const {},
   });
+
+  /// Cars the server refused (invalid data): they wait for the owner to
+  /// correct them, not for a connection.
+  final Set<String> refusedCarIds;
 
   /// Cars after merging server data, or null when nothing was merged.
   final List<OilReminderConfig>? mergedCars;
@@ -184,7 +189,7 @@ class CarSyncService {
     if (!isEnabledFor(accountId)) return CarSyncResult(pendingCount: pending());
 
     try {
-      await _push(prefs, accountId);
+      final refused = await _push(prefs, accountId);
       final rows = await _remote.fetchVehicles(accountId);
       final merged = await CarOutbox.synchronized(() async {
         if (canMerge != null && !canMerge()) return null;
@@ -200,6 +205,7 @@ class CarSyncService {
         mergedCars: merged,
         pendingCount: pending(),
         reachedServer: true,
+        refusedCarIds: refused,
       );
     } catch (e) {
       debugPrint('CarSyncService: will retry later: $e');
@@ -209,7 +215,8 @@ class CarSyncService {
 
   /// Sends ops in order. A refused row stays queued and holds back only the
   /// rest of its own car; losing the connection stops the whole push.
-  Future<void> _push(SharedPreferences prefs, String accountId) async {
+  /// Returns the cars the server refused.
+  Future<Set<String>> _push(SharedPreferences prefs, String accountId) async {
     final blockedCars = <String>{};
     for (final op in CarOutbox.read(prefs, accountId)) {
       if (blockedCars.contains(op.vehicleId)) continue;
@@ -228,6 +235,7 @@ class CarSyncService {
                 .toList(),
           ));
     }
+    return blockedCars;
   }
 
   static List<OilReminderConfig> _merge({

@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../config/supabase_config.dart';
+import '../../../models/oil_reminder_config.dart';
 import '../../../services/reminder_calculator.dart';
 import '../models/workshop_models.dart';
 
@@ -120,6 +121,10 @@ class WorkshopRemoteData {
       workingHours: text('working_hours', local.workingHours),
       description: text('description', local.description),
       logoUrl: text('logo_url', local.logoUrl),
+      // Active means the admin approved it; anything else waits.
+      isCertified: row.containsKey('status')
+          ? row['status'] == 'active'
+          : local.isCertified,
     );
   }
 
@@ -297,7 +302,8 @@ class SupabaseWorkshopRemote implements WorkshopRemote {
   @visibleForTesting
   static ResolvedCar resolvedFromJson(String token, Object? res) {
     final m = (res as Map).cast<String, dynamic>();
-    final nickname = (m['nickname'] as String? ?? '').trim();
+    final nickname =
+        OilReminderConfig.cleanCarName(m['nickname'] as String? ?? '');
     final data = CarQrData(
       code: token,
       token: token,
@@ -360,7 +366,7 @@ class SupabaseWorkshopRemote implements WorkshopRemote {
   }
 
   static const _baseColumns =
-      'shop_name, phone, city, address, maps_url, latitude, longitude';
+      'shop_name, phone, city, address, maps_url, latitude, longitude, status';
 
   /// The workshop row; drops columns of migrations not run yet (0009, 0010).
   Future<Map<String, dynamic>?> _workshopRow(String workshopId) async {
@@ -525,15 +531,18 @@ class SupabaseWorkshopRemote implements WorkshopRemote {
       final make = vehicle?['make'] as String? ?? '';
       final model = vehicle?['model'] as String? ?? '';
       final year = vehicle?['manufacture_year'];
-      final nickname = (vehicle?['nickname'] as String? ?? '').trim();
+      final nickname =
+          OilReminderConfig.cleanCarName(vehicle?['nickname'] as String? ?? '');
       // A car that moved to another workshop is no longer visible here.
       final summary = vehicle == null
           ? 'سيارة انتقلت إلى ورشة أخرى'
           : nickname.isNotEmpty
               ? nickname
-              : [make, model, if (year != null) '$year']
-                  .where((p) => p.toString().trim().isNotEmpty)
-                  .join(' ');
+              : OilReminderConfig.composeCarName(
+                  make: make,
+                  model: model,
+                  manufactureYear: (year as num?)?.toInt(),
+                );
       final counted = visit?['counted'] == true;
       records.add(WorkshopServiceRecord(
         id: log['id'] as String,

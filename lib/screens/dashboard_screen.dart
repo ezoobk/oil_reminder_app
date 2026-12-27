@@ -2048,10 +2048,9 @@ class _OdometerSheetState extends State<_OdometerSheet> {
                   ),
                   onFieldSubmitted: (_) => _save(),
                   validator: (value) {
-                    final parsed = int.tryParse(value ?? '');
-                    if (parsed == null || parsed < 0) {
-                      return 'أدخل رقماً صحيحاً';
-                    }
+                    final error = OilReminderConfig.odometerError(value);
+                    if (error != null) return error;
+                    final parsed = int.parse(value!.trim());
                     if (parsed < config.lastChangeKm) {
                       return 'يجب أن يكون أكبر من أو يساوي ${ReminderCalculator.formatNumber(config.lastChangeKm)}';
                     }
@@ -2388,11 +2387,7 @@ class _OilChangePageState extends State<_OilChangePage> {
                     suffixText: 'كم',
                   ),
                   validator: (value) {
-                    final parsed = int.tryParse(value ?? '');
-                    if (parsed == null || parsed < 0) {
-                      return 'أدخل رقم عداد صحيح';
-                    }
-                    return null;
+                    return OilReminderConfig.odometerError(value);
                   },
                 ),
                 const SizedBox(height: 12),

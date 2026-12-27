@@ -122,6 +122,9 @@ class _OilReminderAppState extends State<OilReminderApp> {
       themeMode: _themePreference.themeMode,
       theme: AddadTheme.light(),
       darkTheme: AddadTheme.dark(),
+      // On a computer the phone layout is kept in a centred column instead of
+      // stretching across the screen; layouts that read the width see 600.
+      builder: (context, child) => _PhoneWidth(child: child!),
       home: _checkingAuth
           ? const Scaffold(
               body: Center(child: CircularProgressIndicator()),
@@ -164,6 +167,31 @@ class _OilReminderAppState extends State<OilReminderApp> {
                         }
                       },
                     ),
+    );
+  }
+}
+
+class _PhoneWidth extends StatelessWidget {
+  const _PhoneWidth({required this.child});
+
+  static const double maxWidth = 600;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final mq = MediaQuery.of(context);
+    if (mq.size.width <= maxWidth + 120) return child;
+    return ColoredBox(
+      color: AddadColors.petrol.withValues(alpha: 0.06),
+      child: Center(
+        child: SizedBox(
+          width: maxWidth,
+          child: MediaQuery(
+            data: mq.copyWith(size: Size(maxWidth, mq.size.height)),
+            child: ClipRect(child: child),
+          ),
+        ),
+      ),
     );
   }
 }

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../theme/addad_theme.dart';
 import '../widgets/missing_phone_prompt.dart';
 import '../services/remote_auth_service.dart';
 import '../config/feature_flags.dart';
@@ -62,6 +63,9 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   List<ServerWorkshopLink>? _serverLinks;
   Timer? _retryTimer;
   bool _hasUnsentChanges = false;
+
+  /// Cars the server refused; they need correcting, not a connection.
+  List<String> _refusedCarNames = const [];
 
   late UserAccount _account;
   List<OilReminderConfig> _cars = [];
@@ -153,6 +157,10 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         _selectedCarIndex < _cars.length ? _cars[_selectedCarIndex].id : null;
     setState(() {
       _hasUnsentChanges = result.pendingCount > 0;
+      _refusedCarNames = [
+        for (final car in merged ?? _cars)
+          if (result.refusedCarIds.contains(car.id)) car.carName,
+      ];
       if (merged != null) {
         _cars = merged;
         final index = merged.indexWhere((car) => car.id == selectedId);
@@ -473,22 +481,45 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     }
 
     return Scaffold(
-      persistentFooterButtons: _hasUnsentChanges
-          ? const [
+      persistentFooterButtons: _refusedCarNames.isNotEmpty
+          ? [
               Row(
                 children: [
-                  Icon(Icons.cloud_upload_outlined, size: 18),
-                  SizedBox(width: 8),
+                  const Icon(
+                    Icons.error_outline,
+                    size: 18,
+                    color: AddadColors.statusLate,
+                  ),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'تغييراتك محفوظة على الهاتف، وسنرفعها تلقائياً عند توفر الاتصال',
-                      style: TextStyle(fontSize: 13),
+                      'لم يقبل الخادم بيانات «${_refusedCarNames.join('، ')}»، فلم تُحفظ إلا على هذا الهاتف. '
+                      'افتح السيارة من «تعديل» وصحّح قراءات العداد ثم احفظ.',
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: AddadColors.statusLate,
+                      ),
                     ),
                   ),
                 ],
               ),
             ]
-          : null,
+          : _hasUnsentChanges
+              ? const [
+                  Row(
+                    children: [
+                      Icon(Icons.cloud_upload_outlined, size: 18),
+                      SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'تغييراتك محفوظة على الهاتف، وسنرفعها تلقائياً عند توفر الاتصال',
+                          style: TextStyle(fontSize: 13),
+                        ),
+                      ),
+                    ],
+                  ),
+                ]
+              : null,
       body: IndexedStack(
         index: _tabIndex,
         children: [

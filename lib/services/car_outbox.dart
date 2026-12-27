@@ -274,7 +274,7 @@ class CarOutbox {
 
     return OilReminderConfig(
       id: row['id'] as String,
-      carName: row['nickname'] as String? ?? '',
+      carName: OilReminderConfig.cleanCarName(row['nickname'] as String? ?? ''),
       make: row['make'] as String? ?? '',
       model: row['model'] as String? ?? '',
       manufactureYear: (row['manufacture_year'] as num?)?.toInt(),

@@ -72,7 +72,7 @@ class _CarFormScreenState extends State<CarFormScreen> {
     );
     final hasCustomCarName = _isEditing &&
         c.carName.trim().isNotEmpty &&
-        c.carName.trim() != autoName;
+        OilReminderConfig.cleanCarName(c.carName) != autoName;
     _carNameCtrl = TextEditingController(
       text: hasCustomCarName ? c.carName : '',
     );
@@ -349,7 +349,7 @@ class _CarFormScreenState extends State<CarFormScreen> {
                             LengthLimitingTextInputFormatter(4),
                           ],
                           decoration: const InputDecoration(
-                            labelText: 'سنة الصنع *',
+                            labelText: 'السنة *',
                             hintText: '2022',
                             prefixIcon: Icon(Icons.calendar_today_outlined),
                           ),
@@ -445,13 +445,7 @@ class _CarFormScreenState extends State<CarFormScreen> {
                             labelText: 'العداد الحالي (كم)',
                             suffixText: 'كم',
                           ),
-                          validator: (v) {
-                            final val = int.tryParse(v ?? '');
-                            if (val == null || val < 0) {
-                              return 'أدخل رقماً صحيحاً';
-                            }
-                            return null;
-                          },
+                          validator: OilReminderConfig.odometerError,
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -467,9 +461,13 @@ class _CarFormScreenState extends State<CarFormScreen> {
                             suffixText: 'كم',
                           ),
                           validator: (v) {
-                            final val = int.tryParse(v ?? '');
-                            if (val == null || val < 0) {
-                              return 'أدخل رقماً صحيحاً';
+                            final error = OilReminderConfig.odometerError(v);
+                            if (error != null) return error;
+                            final last = int.parse(v!.trim());
+                            final current =
+                                int.tryParse(_currentKmCtrl.text.trim());
+                            if (current != null && last > current) {
+                              return 'لا يتجاوز العداد الحالي';
                             }
                             return null;
                           },
