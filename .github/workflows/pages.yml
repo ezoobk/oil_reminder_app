@@ -77,6 +77,13 @@ jobs:
           cp -r docs/. site/
           cp -r build/admin-web site/admin
           cp -r build/web site/app
+          # Version-stamp the app files: a phone that cached an older
+          # main.dart.js or loader must not mix it with this build.
+          v="${GITHUB_SHA::8}"
+          sed -i "s#flutter_bootstrap.js\"#flutter_bootstrap.js?v=$v\"#" site/app/index.html
+          sed -i "s#\"mainJsPath\":\"main.dart.js\"#\"mainJsPath\":\"main.dart.js?v=$v\"#" site/app/flutter_bootstrap.js
+          grep -q "flutter_bootstrap.js?v=$v" site/app/index.html
+          grep -q "main.dart.js?v=$v" site/app/flutter_bootstrap.js
           touch site/.nojekyll
 
       - uses: actions/upload-pages-artifact@v4

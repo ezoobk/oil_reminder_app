@@ -18,8 +18,15 @@ import 'theme/addad_theme.dart';
 Future<void> main() async {
   await CrashReporting.run(() async {
     WidgetsFlutterBinding.ensureInitialized();
-    await _initSupabase();
-    await NotificationService.instance.initialize();
+    // Nothing here may keep the app from opening.
+    await _initSupabase().timeout(
+      const Duration(seconds: 12),
+      onTimeout: () => debugPrint('Supabase: init timed out'),
+    );
+    await NotificationService.instance.initialize().timeout(
+          const Duration(seconds: 5),
+          onTimeout: () => debugPrint('Notifications: init timed out'),
+        );
     runApp(CrashReporting.wrap(const OilReminderApp()));
   });
 }

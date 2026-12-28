@@ -129,34 +129,22 @@ class _WorkshopShellState extends State<WorkshopShell>
     var records = await _workshopStorage.loadServiceRecords(_workshopId);
     final staff = await _workshopStorage.loadStaffAccounts(_workshopId);
     var contacts = await _loadCustomerContacts();
+    // The server part may fail or hang on a bad network: the dashboard still
+    // opens with what is on the device.
     if (_onServer) {
-      // Changes recorded offline go first, so the records include them.
-      await _outbox.flush(_workshopId, widget.remote);
-      // A profile edit that did not reach the server goes before the read,
-      // so the server's copy does not overwrite it.
-      if (await _profilePending()) {
-        if (await _pushProfile(workshop)) await _setProfilePending(false);
-      }
-      _queuedCount = (await _outbox.read(_workshopId)).length;
       try {
-        _subscription = await widget.remote.fetchSubscription(_workshopId);
+        final fromServer = await _readServer(
+          workshop: workshop,
+          rules: rules,
+          records: records,
+          contacts: contacts,
+        ).timeout(const Duration(seconds: 15));
+        workshop = fromServer.$1;
+        rules = fromServer.$2;
+        records = fromServer.$3;
+        contacts = fromServer.$4;
       } catch (e) {
-        debugPrint('WorkshopShell: subscription not read: $e');
-      }
-      final data = await _fetchFromServer(localRules: rules);
-      if (data != null) {
-        records = data.records;
-        rules = data.rules;
-        contacts = {...contacts, ...data.contacts};
-        final settings = data.settings;
-        if (settings != null || data.workshopRow != null) {
-          if (settings != null) {
-            workshop = _withCardSettings(workshop, settings);
-          }
-          workshop =
-              WorkshopRemoteData.applyProfileRow(workshop, data.workshopRow);
-          await _workshopStorage.saveWorkshopProfile(workshop);
-        }
+        debugPrint('WorkshopShell: server not read: $e');
       }
     }
     if (!mounted) return;
@@ -169,6 +157,49 @@ class _WorkshopShellState extends State<WorkshopShell>
       _loading = false;
     });
     WidgetsBinding.instance.addPostFrameCallback((_) => _askPhoneIfMissing());
+  }
+
+  Future<
+      (
+        WorkshopProfile,
+        List<LoyaltyRule>,
+        List<WorkshopServiceRecord>,
+        Map<String, CustomerContact>,
+      )> _readServer({
+    required WorkshopProfile workshop,
+    required List<LoyaltyRule> rules,
+    required List<WorkshopServiceRecord> records,
+    required Map<String, CustomerContact> contacts,
+  }) async {
+    // Changes recorded offline go first, so the records include them.
+    await _outbox.flush(_workshopId, widget.remote);
+    // A profile edit that did not reach the server goes before the read,
+    // so the server's copy does not overwrite it.
+    if (await _profilePending()) {
+      if (await _pushProfile(workshop)) await _setProfilePending(false);
+    }
+    _queuedCount = (await _outbox.read(_workshopId)).length;
+    try {
+      _subscription = await widget.remote.fetchSubscription(_workshopId);
+    } catch (e) {
+      debugPrint('WorkshopShell: subscription not read: $e');
+    }
+    final data = await _fetchFromServer(localRules: rules);
+    if (data != null) {
+      records = data.records;
+      rules = data.rules;
+      contacts = {...contacts, ...data.contacts};
+      final settings = data.settings;
+      if (settings != null || data.workshopRow != null) {
+        if (settings != null) {
+          workshop = _withCardSettings(workshop, settings);
+        }
+        workshop =
+            WorkshopRemoteData.applyProfileRow(workshop, data.workshopRow);
+        await _workshopStorage.saveWorkshopProfile(workshop);
+      }
+    }
+    return (workshop, rules, records, contacts);
   }
 
   /// Accounts from before the phone was required (0016) add it now.
