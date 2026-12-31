@@ -82,6 +82,14 @@ jobs:
           v="${GITHUB_SHA::8}"
           sed -i "s#flutter_bootstrap.js\"#flutter_bootstrap.js?v=$v\"#" site/app/index.html
           sed -i "s#\"mainJsPath\":\"main.dart.js\"#\"mainJsPath\":\"main.dart.js?v=$v\"#" site/app/flutter_bootstrap.js
+          # The parts loaded on first use (customer, workshop) too. The loader
+          # escapes "?", so the version goes into their file names.
+          for f in site/app/main.dart.js_*.part.js; do
+            n=$(basename "$f" .part.js)
+            mv "$f" "site/app/$n.$v.part.js"
+            sed -i "s#\"$n.part.js\"#\"$n.$v.part.js\"#" site/app/main.dart.js
+          done
+          ! grep -qE 'main\.dart\.js_[0-9]+\.part\.js"' site/app/main.dart.js
           grep -q "flutter_bootstrap.js?v=$v" site/app/index.html
           grep -q "main.dart.js?v=$v" site/app/flutter_bootstrap.js
           touch site/.nojekyll
