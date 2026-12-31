@@ -11,6 +11,21 @@ import 'package:oil_reminder_app/widgets/addad_brand.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+/// The model is picked from the make's list; the current reading is required.
+Future<void> _pickModel(WidgetTester tester, String model,
+    {String currentKm = '50000'}) async {
+  final dropdown = find.byType(DropdownButtonFormField<String>).at(1);
+  await tester.ensureVisible(dropdown);
+  await tester.tap(dropdown);
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(model).last);
+  await tester.pumpAndSettle();
+  await tester.enterText(
+    find.widgetWithText(TextFormField, 'العداد الحالي (كم) *'),
+    currentKm,
+  );
+}
+
 Future<void> _loginWithDemo(WidgetTester tester) async {
   await tester.ensureVisible(find.text('الدخول بالحساب التجريبي'));
   await tester.pumpAndSettle();
@@ -138,10 +153,7 @@ void main() {
     await tester.tap(find.text('تويوتا (Toyota)').last);
     await tester.pumpAndSettle();
 
-    await tester.enterText(
-      find.widgetWithText(TextFormField, 'الموديل *'),
-      'كامري',
-    );
+    await _pickModel(tester, 'كامري');
     await tester.enterText(
       find.widgetWithText(TextFormField, 'السنة *'),
       '2024',
@@ -409,10 +421,7 @@ void main() {
     await tester.tap(find.text('هيونداي (Hyundai)').last);
     await tester.pumpAndSettle();
 
-    await tester.enterText(
-      find.widgetWithText(TextFormField, 'الموديل *'),
-      'إلنترا',
-    );
+    await _pickModel(tester, 'إلنترا');
     await tester.enterText(
       find.widgetWithText(TextFormField, 'السنة *'),
       '2023',
@@ -605,7 +614,7 @@ void main() {
     );
     await tester.enterText(
       find.widgetWithText(TextFormField, 'رقم الجوال *'),
-      '0551112233',
+      '0921112233',
     );
     await tester.enterText(
       find.widgetWithText(TextFormField, 'المدينة (اختياري)'),
@@ -617,7 +626,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('خالد العتيبي'), findsOneWidget);
-    expect(find.textContaining('0551112233'), findsOneWidget);
+    expect(find.textContaining('0921112233'), findsOneWidget);
     expect(find.textContaining('جدة'), findsOneWidget);
 
     // Navigate to My Cars tab to create custom reminders from the outer car card.
@@ -854,10 +863,7 @@ void main() {
     await tester.tap(find.text('نيسان (Nissan)').last);
     await tester.pumpAndSettle();
 
-    await tester.enterText(
-      find.widgetWithText(TextFormField, 'الموديل *'),
-      'صني',
-    );
+    await _pickModel(tester, 'صني');
     await tester.enterText(
       find.widgetWithText(TextFormField, 'السنة *'),
       '2022',
@@ -964,6 +970,10 @@ void main() {
       findsWidgets,
     );
 
+    // The sign-up message with the username covers the bottom for 8 s.
+    ScaffoldMessenger.of(tester.element(find.byType(SettingsScreen)))
+        .clearSnackBars();
+    await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('تسجيل الخروج / تبديل الحساب'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('تسجيل الخروج / تبديل الحساب'));

@@ -84,8 +84,11 @@ class _CarFormScreenState extends State<CarFormScreen> {
 
     _oilBrand = c.lastFilledOilBrand;
     _oilType = c.lastFilledOilType;
-    _currentKmCtrl = TextEditingController(text: c.currentKm.toString());
-    _lastChangeKmCtrl = TextEditingController(text: c.lastChangeKm.toString());
+    // A new car starts with empty readings, so nothing is in the way of typing.
+    _currentKmCtrl =
+        TextEditingController(text: _isEditing ? c.currentKm.toString() : '');
+    _lastChangeKmCtrl = TextEditingController(
+        text: _isEditing ? c.lastChangeKm.toString() : '');
     _intervalKmCtrl = TextEditingController(text: c.intervalKm.toString());
     _intervalMonthsCtrl =
         TextEditingController(text: c.intervalMonths.toString());
@@ -227,8 +230,10 @@ class _CarFormScreenState extends State<CarFormScreen> {
             model: model,
             manufactureYear: manufactureYear,
           );
-    final lastChangeKm = int.parse(_lastChangeKmCtrl.text);
-    final currentKm = int.parse(_currentKmCtrl.text);
+    final currentKm = int.parse(_currentKmCtrl.text.trim());
+    // Left empty: the last change counts as now, at the current reading.
+    final lastChangeKm =
+        int.tryParse(_lastChangeKmCtrl.text.trim()) ?? currentKm;
 
     final result = base.copyWith(
       carName: carName,
@@ -315,7 +320,11 @@ class _CarFormScreenState extends State<CarFormScreen> {
                     isRequired: true,
                     requiredMessage: 'يرجى اختيار نوع السيارة (الماركة)',
                     customHintText: 'أدخل ماركة السيارة',
-                    onChanged: (value) => _make = value,
+                    onChanged: (value) => setState(() {
+                      // Another make: its own model list.
+                      if (value != _make) _modelCtrl.clear();
+                      _make = value;
+                    }),
                   ),
                   const SizedBox(height: 16),
                   Row(
@@ -323,19 +332,20 @@ class _CarFormScreenState extends State<CarFormScreen> {
                     children: [
                       Expanded(
                         flex: 3,
-                        child: TextFormField(
-                          controller: _modelCtrl,
-                          decoration: const InputDecoration(
-                            labelText: 'الموديل *',
-                            hintText: 'مثال: كامري',
-                            prefixIcon: Icon(Icons.car_repair_outlined),
-                          ),
-                          validator: (v) {
-                            if (v == null || v.trim().isEmpty) {
-                              return 'أدخل موديل السيارة';
-                            }
-                            return null;
-                          },
+                        child: OilComboField(
+                          // A new list when the make changes.
+                          key: ValueKey('model-$_make'),
+                          labelText: 'الموديل *',
+                          hintText: _make.trim().isEmpty
+                              ? 'اختر الماركة أولاً'
+                              : 'اختر الموديل',
+                          prefixIcon: Icons.car_repair_outlined,
+                          options: CarOptions.modelsFor(_make),
+                          initialValue: _modelCtrl.text,
+                          isRequired: true,
+                          requiredMessage: 'أدخل موديل السيارة',
+                          customHintText: 'اكتب الموديل',
+                          onChanged: (value) => _modelCtrl.text = value,
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -442,10 +452,13 @@ class _CarFormScreenState extends State<CarFormScreen> {
                             FilteringTextInputFormatter.digitsOnly
                           ],
                           decoration: const InputDecoration(
-                            labelText: 'العداد الحالي (كم)',
+                            labelText: 'العداد الحالي (كم) *',
+                            hintText: 'مثال: 85000',
                             suffixText: 'كم',
                           ),
-                          validator: OilReminderConfig.odometerError,
+                          validator: (v) => (v ?? '').trim().isEmpty
+                              ? 'أدخل العداد الحالي'
+                              : OilReminderConfig.odometerError(v),
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -458,9 +471,11 @@ class _CarFormScreenState extends State<CarFormScreen> {
                           ],
                           decoration: const InputDecoration(
                             labelText: 'عداد آخر تغيير (كم)',
+                            hintText: 'إن تركته: الحالي',
                             suffixText: 'كم',
                           ),
                           validator: (v) {
+                            if ((v ?? '').trim().isEmpty) return null;
                             final error = OilReminderConfig.odometerError(v);
                             if (error != null) return error;
                             final last = int.parse(v!.trim());

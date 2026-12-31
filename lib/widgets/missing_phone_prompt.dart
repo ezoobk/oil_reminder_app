@@ -89,6 +89,7 @@ class _MissingPhoneDialogState extends State<_MissingPhoneDialog> {
             controller: _ctrl,
             enabled: !_busy,
             keyboardType: TextInputType.phone,
+            inputFormatters: PhoneNumber.inputFormatters,
             textDirection: TextDirection.ltr,
             decoration: const InputDecoration(
               labelText: 'رقم الجوال',

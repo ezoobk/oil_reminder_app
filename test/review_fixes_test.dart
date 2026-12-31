@@ -62,7 +62,7 @@ void main() {
     )));
     await tester.pumpAndSettle();
     await tester.enterText(
-        find.widgetWithText(TextFormField, 'العداد الحالي (كم)'), '90000');
+        find.widgetWithText(TextFormField, 'العداد الحالي (كم) *'), '90000');
     await tester.enterText(
         find.widgetWithText(TextFormField, 'عداد آخر تغيير (كم)'), '95000');
     final save = find.textContaining(RegExp('حفظ|إضافة السيارة')).last;

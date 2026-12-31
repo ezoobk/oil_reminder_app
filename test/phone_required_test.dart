@@ -18,7 +18,25 @@ void main() {
     }
     expect(PhoneNumber.validate('0912345678'), isNull);
     expect(PhoneNumber.validate(''), 'رقم الجوال مطلوب');
-    expect(PhoneNumber.validate('12345'), contains('غير صحيح'));
+    expect(PhoneNumber.validate('12345'), contains('10 أرقام'));
+    // Exactly 10 digits, starting 091 to 095.
+    for (final ok in [
+      '0912345678',
+      '0923456789',
+      '0934567890',
+      '0945678901',
+      '0951234567'
+    ]) {
+      expect(PhoneNumber.validate(ok), isNull, reason: ok);
+    }
+    expect(PhoneNumber.validate('0961234567'), contains('091'));
+    expect(PhoneNumber.validate('0212345678'), contains('091'));
+    expect(PhoneNumber.validate('09123456789'), contains('10 أرقام'));
+    expect(PhoneNumber.validate('+218912345678'), contains('أرقام فقط'));
+    // Numbers saved before as +218… are shown in the 10-digit form.
+    expect(PhoneNumber.local('+218 91 234 5678'), '0912345678');
+    expect(PhoneNumber.local('00218912345678'), '0912345678');
+    expect(PhoneNumber.local('0912345678'), '0912345678');
   });
 
   test('server refusals become clear Arabic messages', () {
@@ -67,7 +85,7 @@ void main() {
     await tester.enterText(find.byType(TextField), '123');
     await tester.tap(find.text('حفظ'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('غير صحيح'), findsOneWidget);
+    expect(find.textContaining('10 أرقام'), findsOneWidget);
     expect(tried, isEmpty);
 
     await tester.enterText(find.byType(TextField), '0911111111');
