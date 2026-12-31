@@ -7,6 +7,7 @@ import '../features/workshop/services/workshop_storage_service.dart';
 import '../models/user_settings.dart';
 import '../services/auth_repository.dart';
 import '../services/remote_auth_service.dart';
+import '../services/username_input.dart';
 import '../services/storage_service.dart';
 
 enum _AuthMode { login, register }
@@ -37,6 +38,14 @@ class _AuthScreenState extends State<AuthScreen> {
 
   final _usernameCtrl = TextEditingController();
   final _displayNameCtrl = TextEditingController();
+
+  /// The last keystroke in the username field had Arabic letters or spaces.
+  bool _usernameRejected = false;
+  late final _usernameFormatter = UsernameInput.formatter((rejected) {
+    if (rejected != _usernameRejected && mounted) {
+      setState(() => _usernameRejected = rejected);
+    }
+  });
   final _shopNameCtrl = TextEditingController();
   final _passwordCtrl = TextEditingController();
   final _confirmPasswordCtrl = TextEditingController();
@@ -124,6 +133,15 @@ class _AuthScreenState extends State<AuthScreen> {
 
       if (!mounted) return;
       if (result.isSuccess) {
+        if (_mode == _AuthMode.register) {
+          // The username is how they sign in next time: say it once.
+          ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
+            content: Text(
+                'اسم المستخدم للدخول: ${result.account!.username} · احفظه مع كلمة المرور'),
+            duration: const Duration(seconds: 8),
+            behavior: SnackBarBehavior.floating,
+          ));
+        }
         widget.onAuthenticated(result.account!);
       } else {
         setState(() {
@@ -166,6 +184,17 @@ class _AuthScreenState extends State<AuthScreen> {
         _submitting = false;
       });
     }
+  }
+
+  void _suggestUsername() {
+    final name =
+        _portal == AccountRole.workshop && _shopNameCtrl.text.trim().isNotEmpty
+            ? _shopNameCtrl.text
+            : _displayNameCtrl.text;
+    setState(() {
+      _usernameCtrl.text = UsernameInput.suggest(name, _phoneCtrl.text);
+      _usernameRejected = false;
+    });
   }
 
   void _switchPortal(AccountRole portal) {
@@ -400,13 +429,35 @@ class _AuthScreenState extends State<AuthScreen> {
                                   TextFormField(
                                     controller: _usernameCtrl,
                                     textInputAction: TextInputAction.next,
+                                    // Opens an English keyboard where the
+                                    // phone allows it; Arabic is dropped.
+                                    keyboardType: TextInputType.emailAddress,
+                                    autocorrect: false,
+                                    enableSuggestions: false,
+                                    textDirection: TextDirection.ltr,
+                                    inputFormatters: [_usernameFormatter],
                                     decoration: InputDecoration(
                                       labelText: 'اسم المستخدم *',
                                       hintText: isWorkshop
                                           ? 'مثال: elite_oil'
                                           : 'مثال: ahmed99',
+                                      helperText: _usernameRejected
+                                          ? 'بالحروف الإنجليزية والأرقام فقط، بدون مسافات'
+                                          : isRegister
+                                              ? 'بالإنجليزية، تستخدمه للدخول. أو اضغط «اقتراح»'
+                                              : null,
+                                      helperStyle: _usernameRejected
+                                          ? const TextStyle(
+                                              color: AddadColors.statusLate)
+                                          : null,
                                       prefixIcon:
                                           const Icon(Icons.alternate_email),
+                                      suffixIcon: isRegister
+                                          ? TextButton(
+                                              onPressed: _suggestUsername,
+                                              child: const Text('اقتراح'),
+                                            )
+                                          : null,
                                     ),
                                     validator: (value) {
                                       final normalized =
@@ -557,6 +608,8 @@ class _AuthScreenState extends State<AuthScreen> {
                                           child: TextFormField(
                                             controller: _phoneCtrl,
                                             keyboardType: TextInputType.phone,
+                                            inputFormatters:
+                                                PhoneNumber.inputFormatters,
                                             textDirection: TextDirection.ltr,
                                             decoration: const InputDecoration(
                                               labelText: 'رقم الجوال *',

@@ -38,7 +38,8 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _openEditProfileDialog() async {
     final nameCtrl = TextEditingController(text: widget.profile.displayName);
-    final phoneCtrl = TextEditingController(text: widget.profile.phoneNumber);
+    final phoneCtrl = TextEditingController(
+        text: PhoneNumber.local(widget.profile.phoneNumber));
     final emailCtrl = TextEditingController(text: widget.profile.email);
     final cityCtrl = TextEditingController(text: widget.profile.city);
     final formKey = GlobalKey<FormState>();
@@ -72,6 +73,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   TextFormField(
                     controller: phoneCtrl,
                     keyboardType: TextInputType.phone,
+                    inputFormatters: PhoneNumber.inputFormatters,
                     textDirection: TextDirection.ltr,
                     decoration: const InputDecoration(
                       labelText: 'رقم الجوال *',
