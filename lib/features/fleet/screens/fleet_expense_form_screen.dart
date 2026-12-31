@@ -93,17 +93,19 @@ class _FleetExpenseFormScreenState extends State<FleetExpenseFormScreen> {
     if (!(_formKey.currentState?.validate() ?? false)) return;
     final km = int.tryParse(_odometerCtrl.text.trim());
     String? receiptPath;
+    Uint8List? pendingPhoto;
     if (_photo case final bytes?) {
       setState(() => _saving = true);
       try {
         receiptPath =
             await (widget.uploadPhoto ?? PhotoService.instance.upload)(bytes);
       } catch (e) {
-        debugPrint('FleetExpenseForm: photo not uploaded: $e');
+        debugPrint('FleetExpenseForm: photo kept for later: $e');
+        pendingPhoto = bytes;
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
             content: Text(
-                'حُفظ المصروف بدون صورة الفاتورة: تعذّر رفعها. تأكد من الاتصال.'),
+                'حُفظ المصروف، وستُرفع صورة الفاتورة تلقائياً عند توفر الاتصال.'),
             behavior: SnackBarBehavior.floating,
           ));
         }
@@ -120,6 +122,7 @@ class _FleetExpenseFormScreenState extends State<FleetExpenseFormScreen> {
       description: _descriptionCtrl.text.trim(),
       vendor: _vendorCtrl.text.trim(),
       receiptPath: receiptPath,
+      pendingPhoto: pendingPhoto,
     ));
   }
 

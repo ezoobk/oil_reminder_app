@@ -26,6 +26,8 @@ import '../features/fleet/screens/fleet_expenses_screen.dart';
 import '../features/fleet/screens/fleet_summary_screen.dart';
 import '../features/fleet/screens/fleet_vehicle_screen.dart';
 import '../features/fleet/screens/fleet_vehicles_screen.dart';
+import '../features/fleet/screens/shared_vehicles_screen.dart';
+import '../features/fleet/models/fleet_pricing.dart';
 import '../features/fleet/services/fleet_expense_service.dart';
 import '../features/fleet/services/fleet_profile_store.dart';
 import 'shops_screen.dart';
@@ -85,6 +87,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   bool get _isFleet => _account.isFleet;
   FleetExpenseService? _expenses;
   FleetProfile _fleetProfile = const FleetProfile();
+  FleetPricing _fleetPricing = const FleetPricing();
 
   /// For pages pushed over the shell (the fleet's vehicle page).
   final ValueNotifier<List<OilReminderConfig>> _carsNotifier =
@@ -200,6 +203,10 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         _fleetProfile = await FleetProfileStore.load(_account.id);
         unawaited(FleetProfileStore.refresh(_account.id).then((p) {
           if (p != null && mounted) setState(() => _fleetProfile = p);
+          _noticeSuspension();
+        }));
+        unawaited(FleetPricingStore.load().then((p) {
+          if (mounted) setState(() => _fleetPricing = p);
         }));
       } catch (e) {
         debugPrint('MainShell: fleet data not read: $e');
@@ -403,6 +410,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         builder: (_) => CarFormScreen(
           defaultReminderHour: _profile.defaultReminderHour,
           defaultReminderMinute: _profile.defaultReminderMinute,
+          fleetMode: _isFleet,
         ),
       ),
     );
@@ -422,6 +430,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         builder: (_) => CarFormScreen(
           initialCar: car,
           onDelete: () => _deleteCar(car),
+          fleetMode: _isFleet,
         ),
       ),
     );
@@ -502,6 +511,43 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     }
   }
 
+  /// Says once that the admin suspended the fleet (again after a reactivation).
+  Future<void> _noticeSuspension() async {
+    if (!mounted || !_isFleet) return;
+    final shown = await FleetProfileStore.suspensionNoticeShown(_account.id);
+    if (_fleetProfile.isActive) {
+      if (shown)
+        await FleetProfileStore.setSuspensionNoticeShown(_account.id, false);
+      return;
+    }
+    if (shown || !mounted) return;
+    await FleetProfileStore.setSuspensionNoticeShown(_account.id, true);
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        icon: const Icon(Icons.pause_circle_outline,
+            color: AddadColors.statusLate, size: 36),
+        title: const Text('أوقفت الإدارة حساب الأسطول'),
+        content: const Text(
+          'تبقى مركباتك ومصاريفك ظاهرة، وتستطيع تحديث العدادات وتسجيل تغيير الزيت. '
+          'لكن لا تُضاف مركبات ولا مصاريف جديدة حتى يُعاد تفعيل الحساب. '
+          'تواصل مع إدارة عدّاد لمعرفة السبب.',
+        ),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('حسناً'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _openSharedVehicles() => Navigator.of(context).push<void>(
+        MaterialPageRoute(builder: (_) => const SharedVehiclesScreen()),
+      );
+
   Future<void> _openVehicle(OilReminderConfig car) async {
     _carsNotifier.value = _cars;
     await Navigator.of(context).push<void>(MaterialPageRoute(
@@ -560,6 +606,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         companyName: company,
         onOpenVehicle: _openVehicle,
         onShowAllVehicles: () => setState(() => _tabIndex = 0),
+        pricing: _fleetPricing,
       ),
       SettingsScreen(
         profile: _profile,
@@ -567,6 +614,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         onProfileChanged: _saveProfile,
         onLogout: _handleLogout,
         onAccountDeleted: _handleAccountDeleted,
+        onOpenSharedVehicles: _openSharedVehicles,
       ),
     ];
     const destinations = [
@@ -741,6 +789,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
             onProfileChanged: _saveProfile,
             onLogout: _handleLogout,
             onAccountDeleted: _handleAccountDeleted,
+            onOpenSharedVehicles: _openSharedVehicles,
           ),
         ],
       ),

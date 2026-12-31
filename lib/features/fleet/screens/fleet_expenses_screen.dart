@@ -193,6 +193,8 @@ class _FleetExpensesScreenState extends State<FleetExpensesScreen> {
                             ReminderCalculator.formatArabicDate(e.spentOn),
                             if (!e.synced && widget.expenses.isOnServer)
                               'لم يُرفع بعد',
+                            if (widget.expenses.hasPendingPhoto(e.id))
+                              'الصورة بانتظار الرفع',
                           ].join(' · ')),
                           trailing: Row(
                             mainAxisSize: MainAxisSize.min,

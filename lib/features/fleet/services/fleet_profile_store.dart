@@ -56,6 +56,20 @@ class FleetProfileStore {
     );
   }
 
+  static String _noticeKey(String accountId) =>
+      'fleet_suspension_seen_$accountId';
+
+  static Future<bool> suspensionNoticeShown(String accountId) async =>
+      (await SharedPreferences.getInstance()).getBool(_noticeKey(accountId)) ??
+      false;
+
+  static Future<void> setSuspensionNoticeShown(String accountId, bool v) async {
+    final prefs = await SharedPreferences.getInstance();
+    v
+        ? await prefs.setBool(_noticeKey(accountId), true)
+        : await prefs.remove(_noticeKey(accountId));
+  }
+
   /// Reads the company and its status from the server; null when it cannot.
   static Future<FleetProfile?> refresh(String accountId) async {
     final client = SupabaseConfig.clientOrNull;

@@ -8,7 +8,9 @@ import '../../../services/reminder_calculator.dart';
 import '../models/fleet_expense.dart';
 import '../services/fleet_expense_service.dart';
 import '../services/fleet_status.dart';
+import '../services/vehicle_sharing_service.dart';
 import 'fleet_expense_form_screen.dart';
+import 'vehicle_editors_card.dart';
 
 /// One vehicle: the same card as a car owner's home (odometer, oil change,
 /// documents, QR), then its expenses and recent activity.
@@ -247,6 +249,10 @@ class _VehicleExpenses extends StatelessWidget {
                   ),
                 ),
               ),
+              if (const VehicleSharingService().isAvailable) ...[
+                const SizedBox(height: 12),
+                VehicleEditorsCard(vehicleId: car.id),
+              ],
               const SizedBox(height: 12),
               Card(
                 margin: EdgeInsets.zero,

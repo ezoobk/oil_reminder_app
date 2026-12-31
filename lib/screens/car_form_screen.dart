@@ -13,6 +13,7 @@ class CarFormScreen extends StatefulWidget {
     this.defaultReminderHour = 9,
     this.defaultReminderMinute = 0,
     this.onDelete,
+    this.fleetMode = false,
   });
 
   /// When null, creates a new car; otherwise edits the existing car.
@@ -20,6 +21,9 @@ class CarFormScreen extends StatefulWidget {
 
   /// Shown as «حذف السيارة» when editing. Called after the user confirms.
   final VoidCallback? onDelete;
+
+  /// A fleet's vehicle: «مركبة» in the wording and a department field.
+  final bool fleetMode;
   final int defaultReminderHour;
   final int defaultReminderMinute;
 
@@ -35,6 +39,10 @@ class _CarFormScreenState extends State<CarFormScreen> {
   late final TextEditingController _carNameCtrl;
   late final TextEditingController _vinCtrl;
   late final TextEditingController _plateCtrl;
+  late final TextEditingController _groupCtrl;
+
+  /// The owner's word, or the fleet's.
+  String _w(String car, String vehicle) => widget.fleetMode ? vehicle : car;
   late final TextEditingController _currentKmCtrl;
   late final TextEditingController _lastChangeKmCtrl;
   late final TextEditingController _intervalKmCtrl;
@@ -78,6 +86,7 @@ class _CarFormScreenState extends State<CarFormScreen> {
     );
     _vinCtrl = TextEditingController(text: c.vin);
     _plateCtrl = TextEditingController(text: c.plateNumber);
+    _groupCtrl = TextEditingController(text: c.groupLabel ?? '');
     _insuranceExpiryDate = c.insuranceExpiryDate;
     _inspectionExpiryDate = c.inspectionExpiryDate;
     _roadStampExpiryDate = c.roadStampExpiryDate;
@@ -105,6 +114,7 @@ class _CarFormScreenState extends State<CarFormScreen> {
     _carNameCtrl.dispose();
     _vinCtrl.dispose();
     _plateCtrl.dispose();
+    _groupCtrl.dispose();
     _currentKmCtrl.dispose();
     _lastChangeKmCtrl.dispose();
     _intervalKmCtrl.dispose();
@@ -200,7 +210,8 @@ class _CarFormScreenState extends State<CarFormScreen> {
 
   String? _validatePlateOrVin(String? _) {
     if (_plateCtrl.text.trim().isEmpty && _vinCtrl.text.trim().isEmpty) {
-      return 'أدخل رقم اللوحة أو رقم الشاصي لإنشاء رمز QR للسيارة';
+      return _w('أدخل رقم اللوحة أو رقم الشاصي لإنشاء رمز QR للسيارة',
+          'أدخل رقم اللوحة أو رقم الشاصي لإنشاء رمز QR للمركبة');
     }
     return null;
   }
@@ -237,6 +248,7 @@ class _CarFormScreenState extends State<CarFormScreen> {
       manufactureYear: manufactureYear,
       vin: _vinCtrl.text.trim().toUpperCase(),
       plateNumber: _plateCtrl.text.trim(),
+      groupLabel: widget.fleetMode ? _groupCtrl.text.trim() : null,
       insuranceExpiryDate: _insuranceExpiryDate,
       clearInsuranceExpiryDate: _insuranceExpiryDate == null,
       inspectionExpiryDate: _inspectionExpiryDate,
@@ -266,7 +278,7 @@ class _CarFormScreenState extends State<CarFormScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('حذف السيارة'),
+        title: Text(_w('حذف السيارة', 'حذف المركبة')),
         content: Text('هل تريد حذف «${car.carName}» وسجلها من التطبيق؟'),
         actions: [
           TextButton(
@@ -295,7 +307,9 @@ class _CarFormScreenState extends State<CarFormScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(_isEditing ? 'تعديل بيانات السيارة' : 'إضافة سيارة جديدة'),
+        title: Text(_isEditing
+            ? _w('تعديل بيانات السيارة', 'تعديل بيانات المركبة')
+            : _w('إضافة سيارة جديدة', 'إضافة مركبة جديدة')),
       ),
       body: SafeArea(
         child: Form(
@@ -305,110 +319,136 @@ class _CarFormScreenState extends State<CarFormScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _NumberedSection(number: 1, title: 'السيارة', children: [
-                  OilComboField(
-                    labelText: 'نوع السيارة (الماركة) *',
-                    hintText: 'اختر الماركة',
-                    prefixIcon: Icons.directions_car_outlined,
-                    options: CarOptions.brands,
-                    initialValue: _make,
-                    isRequired: true,
-                    requiredMessage: 'يرجى اختيار نوع السيارة (الماركة)',
-                    customHintText: 'أدخل ماركة السيارة',
-                    onChanged: (value) => _make = value,
-                  ),
-                  const SizedBox(height: 16),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                _NumberedSection(
+                    number: 1,
+                    title: _w('السيارة', 'المركبة'),
                     children: [
-                      Expanded(
-                        flex: 3,
-                        child: TextFormField(
-                          controller: _modelCtrl,
-                          decoration: const InputDecoration(
-                            labelText: 'الموديل *',
-                            hintText: 'مثال: كامري',
-                            prefixIcon: Icon(Icons.car_repair_outlined),
+                      OilComboField(
+                        labelText: _w('نوع السيارة (الماركة) *',
+                            'نوع المركبة (الماركة) *'),
+                        hintText: 'اختر الماركة',
+                        prefixIcon: Icons.directions_car_outlined,
+                        options: CarOptions.brands,
+                        initialValue: _make,
+                        isRequired: true,
+                        requiredMessage: _w('يرجى اختيار نوع السيارة (الماركة)',
+                            'يرجى اختيار نوع المركبة (الماركة)'),
+                        customHintText:
+                            _w('أدخل ماركة السيارة', 'أدخل ماركة المركبة'),
+                        onChanged: (value) => _make = value,
+                      ),
+                      const SizedBox(height: 16),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            flex: 3,
+                            child: TextFormField(
+                              controller: _modelCtrl,
+                              decoration: const InputDecoration(
+                                labelText: 'الموديل *',
+                                hintText: 'مثال: كامري',
+                                prefixIcon: Icon(Icons.car_repair_outlined),
+                              ),
+                              validator: (v) {
+                                if (v == null || v.trim().isEmpty) {
+                                  return _w('أدخل موديل السيارة',
+                                      'أدخل موديل المركبة');
+                                }
+                                return null;
+                              },
+                            ),
                           ),
-                          validator: (v) {
-                            if (v == null || v.trim().isEmpty) {
-                              return 'أدخل موديل السيارة';
-                            }
-                            return null;
-                          },
+                          const SizedBox(width: 12),
+                          Expanded(
+                            flex: 2,
+                            child: TextFormField(
+                              controller: _yearCtrl,
+                              keyboardType: TextInputType.number,
+                              inputFormatters: [
+                                FilteringTextInputFormatter.digitsOnly,
+                                LengthLimitingTextInputFormatter(4),
+                              ],
+                              decoration: const InputDecoration(
+                                labelText: 'السنة *',
+                                hintText: '2022',
+                                prefixIcon: Icon(Icons.calendar_today_outlined),
+                              ),
+                              validator: (v) {
+                                final year = int.tryParse((v ?? '').trim());
+                                if (year == null ||
+                                    year < 1950 ||
+                                    year > maxYear) {
+                                  return '1950 - $maxYear';
+                                }
+                                return null;
+                              },
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      TextFormField(
+                        controller: _carNameCtrl,
+                        decoration: InputDecoration(
+                          labelText: _w('اسم مخصص للسيارة (اختياري)',
+                              'اسم أو رقم داخلي للمركبة (اختياري)'),
+                          hintText: 'يُنشأ تلقائياً من الماركة والموديل والسنة',
+                          prefixIcon: const Icon(Icons.label_outline),
                         ),
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        flex: 2,
-                        child: TextFormField(
-                          controller: _yearCtrl,
-                          keyboardType: TextInputType.number,
-                          inputFormatters: [
-                            FilteringTextInputFormatter.digitsOnly,
-                            LengthLimitingTextInputFormatter(4),
-                          ],
+                      if (widget.fleetMode) ...[
+                        const SizedBox(height: 16),
+                        TextFormField(
+                          controller: _groupCtrl,
+                          maxLength: 60,
                           decoration: const InputDecoration(
-                            labelText: 'السنة *',
-                            hintText: '2022',
-                            prefixIcon: Icon(Icons.calendar_today_outlined),
+                            labelText: 'القسم أو الفرع (اختياري)',
+                            hintText: 'مثال: فرع بنغازي، التوزيع، الإدارة',
+                            prefixIcon: Icon(Icons.account_tree_outlined),
+                            counterText: '',
                           ),
-                          validator: (v) {
-                            final year = int.tryParse((v ?? '').trim());
-                            if (year == null || year < 1950 || year > maxYear) {
-                              return '1950 - $maxYear';
-                            }
-                            return null;
-                          },
                         ),
+                      ],
+                      const SizedBox(height: 20),
+                      const _FormSectionHeader(
+                        title: 'الشاصي واللوحة (أحدهما إلزامي)',
+                        icon: Icons.badge_outlined,
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  TextFormField(
-                    controller: _carNameCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'اسم مخصص للسيارة (اختياري)',
-                      hintText: 'يُنشأ تلقائياً من الماركة والموديل والسنة',
-                      prefixIcon: Icon(Icons.label_outline),
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  const _FormSectionHeader(
-                    title: 'الشاصي واللوحة (أحدهما إلزامي)',
-                    icon: Icons.badge_outlined,
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'أدخل رقم اللوحة أو رقم الشاصي على الأقل لإنشاء رمز QR مميز للسيارة.',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      const SizedBox(height: 4),
+                      Text(
+                        _w('أدخل رقم اللوحة أو رقم الشاصي على الأقل لإنشاء رمز QR مميز للسيارة.',
+                            'أدخل رقم اللوحة أو رقم الشاصي على الأقل لإنشاء رمز QR مميز للمركبة.'),
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onSurfaceVariant,
+                            ),
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: _plateCtrl,
+                        decoration: const InputDecoration(
+                          labelText: 'رقم اللوحة',
+                          hintText: 'مثال: أ ب ج 1234',
+                          prefixIcon: Icon(Icons.credit_card_outlined),
                         ),
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: _plateCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'رقم اللوحة',
-                      hintText: 'مثال: أ ب ج 1234',
-                      prefixIcon: Icon(Icons.credit_card_outlined),
-                    ),
-                    onChanged: _onPlateOrVinChanged,
-                    validator: _validatePlateOrVin,
-                  ),
-                  const SizedBox(height: 16),
-                  TextFormField(
-                    controller: _vinCtrl,
-                    textCapitalization: TextCapitalization.characters,
-                    decoration: const InputDecoration(
-                      labelText: 'رقم الشاصي',
-                      hintText: 'مثال: 1HGBH41JXMN109186',
-                      prefixIcon: Icon(Icons.qr_code_2_outlined),
-                    ),
-                    onChanged: _onPlateOrVinChanged,
-                    validator: _validatePlateOrVin,
-                  ),
-                ]),
+                        onChanged: _onPlateOrVinChanged,
+                        validator: _validatePlateOrVin,
+                      ),
+                      const SizedBox(height: 16),
+                      TextFormField(
+                        controller: _vinCtrl,
+                        textCapitalization: TextCapitalization.characters,
+                        decoration: const InputDecoration(
+                          labelText: 'رقم الشاصي',
+                          hintText: 'مثال: 1HGBH41JXMN109186',
+                          prefixIcon: Icon(Icons.qr_code_2_outlined),
+                        ),
+                        onChanged: _onPlateOrVinChanged,
+                        validator: _validatePlateOrVin,
+                      ),
+                    ]),
                 _NumberedSection(number: 2, title: 'الزيت والعداد', children: [
                   OilComboField(
                     labelText: 'نوع الزيت (الماركة)',
@@ -684,7 +724,9 @@ class _CarFormScreenState extends State<CarFormScreen> {
                 FilledButton.icon(
                   onPressed: _save,
                   icon: Icon(_isEditing ? Icons.save_outlined : Icons.add),
-                  label: Text(_isEditing ? 'حفظ التعديلات' : 'إضافة السيارة'),
+                  label: Text(_isEditing
+                      ? 'حفظ التعديلات'
+                      : _w('إضافة السيارة', 'إضافة المركبة')),
                   style: FilledButton.styleFrom(
                     minimumSize: const Size.fromHeight(52),
                   ),
@@ -698,7 +740,7 @@ class _CarFormScreenState extends State<CarFormScreen> {
                       minimumSize: const Size.fromHeight(48),
                     ),
                     icon: const Icon(Icons.delete_outline),
-                    label: const Text('حذف السيارة'),
+                    label: Text(_w('حذف السيارة', 'حذف المركبة')),
                   ),
                 ],
               ],

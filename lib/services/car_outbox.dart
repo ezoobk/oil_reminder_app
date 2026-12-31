@@ -225,6 +225,8 @@ class CarOutbox {
         'weekly_check_in': car.weeklyOdometerCheckIn,
         'oil_brand': car.oilBrand,
         'oil_viscosity': car.oilType,
+        // Only once set (fleets, migration 0019): other cars send no new column.
+        if (car.groupLabel != null) 'group_label': car.groupLabel!.trim(),
       };
 
   static Map<String, dynamic> logRow(
@@ -303,6 +305,7 @@ class CarOutbox {
       odometerPhotoKm: local?.odometerPhotoKm,
       // Server-made (0014); never sent back in vehicleRow.
       qrToken: row['qr_token'] as String? ?? local?.qrToken,
+      groupLabel: row['group_label'] as String? ?? local?.groupLabel,
     );
   }
 

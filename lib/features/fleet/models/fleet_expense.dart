@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 
 /// What the money was spent on; matches vehicle_expenses.category.
@@ -31,6 +33,7 @@ class FleetExpense {
     this.vendor = '',
     this.receiptPath,
     this.synced = false,
+    this.pendingPhoto,
   });
 
   /// A UUID, so the same row can be sent to the server more than once.
@@ -49,13 +52,17 @@ class FleetExpense {
   /// False until the server has the row.
   final bool synced;
 
+  /// An invoice photo that could not be sent yet; the service keeps it
+  /// on the phone and sends it on the next sync. Never stored in the row.
+  final Uint8List? pendingPhoto;
+
   /// No expense comes near this; anything above is a typing slip.
   static const double maxAmountLyd = 10000000;
 
   String get title =>
       description.trim().isNotEmpty ? description.trim() : category.label;
 
-  FleetExpense copyWith({bool? synced}) => FleetExpense(
+  FleetExpense copyWith({bool? synced, String? receiptPath}) => FleetExpense(
         id: id,
         vehicleId: vehicleId,
         category: category,
@@ -64,7 +71,7 @@ class FleetExpense {
         odometerKm: odometerKm,
         description: description,
         vendor: vendor,
-        receiptPath: receiptPath,
+        receiptPath: receiptPath ?? this.receiptPath,
         synced: synced ?? this.synced,
       );
 

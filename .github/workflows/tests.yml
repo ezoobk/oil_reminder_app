@@ -5,7 +5,7 @@ name: Tests
 # Pushes to main, and every pull request (the PR branch is tested there).
 on:
   push:
-    branches: [main]
+    branches: [main, claude/fleet-dashboard]
   pull_request:
 
 permissions:

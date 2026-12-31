@@ -10,7 +10,7 @@ name: Android APK (test build)
 
 on:
   push:
-    branches: [claude/my-workshop-tab]
+    branches: [claude/my-workshop-tab, claude/fleet-dashboard]
   workflow_dispatch:
 
 permissions:

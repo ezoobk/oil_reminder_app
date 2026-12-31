@@ -4,6 +4,7 @@ import '../../../models/oil_reminder_config.dart';
 import '../../../services/reminder_calculator.dart';
 import '../../../theme/addad_theme.dart';
 import '../models/fleet_expense.dart';
+import '../models/fleet_pricing.dart';
 import '../services/fleet_expense_service.dart';
 import '../services/fleet_status.dart';
 import 'fleet_report_export.dart';
@@ -19,6 +20,7 @@ class FleetSummaryScreen extends StatelessWidget {
     required this.companyName,
     required this.onOpenVehicle,
     this.onShowAllVehicles,
+    this.pricing = const FleetPricing(),
     this.now,
   });
 
@@ -27,6 +29,9 @@ class FleetSummaryScreen extends StatelessWidget {
   final String companyName;
   final ValueChanged<OilReminderConfig> onOpenVehicle;
   final VoidCallback? onShowAllVehicles;
+
+  /// The plan's price from the admin; empty until decided.
+  final FleetPricing pricing;
   final DateTime? now;
 
   @override
@@ -61,17 +66,28 @@ class FleetSummaryScreen extends StatelessWidget {
                     ),
                     if (cars.isNotEmpty)
                       Builder(
-                        builder: (btn) => OutlinedButton.icon(
-                          onPressed: () => exportFleetMonthReport(
-                            btn,
-                            companyName: companyName,
-                            cars: cars,
-                            expenses: expenses,
-                            now: now,
-                          ),
-                          icon: const Icon(Icons.file_download_outlined),
-                          label: const Text('تصدير تقرير الشهر'),
-                        ),
+                        builder: (btn) {
+                          void export() => exportFleetMonthReport(
+                                btn,
+                                companyName: companyName,
+                                cars: cars,
+                                expenses: expenses,
+                                now: now,
+                              );
+                          return wide
+                              ? OutlinedButton.icon(
+                                  onPressed: export,
+                                  icon:
+                                      const Icon(Icons.file_download_outlined),
+                                  label: const Text('تصدير تقرير الشهر'),
+                                )
+                              : IconButton.outlined(
+                                  tooltip: 'تصدير تقرير الشهر',
+                                  onPressed: export,
+                                  icon:
+                                      const Icon(Icons.file_download_outlined),
+                                );
+                        },
                       ),
                   ],
                 ),
@@ -98,6 +114,22 @@ class FleetSummaryScreen extends StatelessWidget {
                     _Kpi('عدادات لم تُحدَّث منذ أسبوعين',
                         '${summary.staleReadings}', AddadColors.goldText),
                   ],
+                ),
+                const SizedBox(height: 12),
+                Card(
+                  margin: EdgeInsets.zero,
+                  child: ListTile(
+                    leading: const Icon(Icons.sell_outlined),
+                    title: const Text('باقة الأسطول'),
+                    subtitle:
+                        Text(switch (pricing.monthlyFor(summary.vehicleCount)) {
+                      final due? =>
+                        'هذا الشهر ${formatLyd(due)} لـ ${summary.vehicleCount} مركبة (${pricing.label})'
+                            '${pricing.note.trim().isEmpty ? '' : ' · ${pricing.note.trim()}'}',
+                      null =>
+                        'يُحدَّد سعر الباقة مع إدارة عدّاد، ولا تدفع شيئاً داخل التطبيق.',
+                    }),
+                  ),
                 ),
                 const SizedBox(height: 22),
                 Row(

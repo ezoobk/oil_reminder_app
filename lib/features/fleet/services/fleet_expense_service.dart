@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../config/supabase_config.dart';
+import '../../../services/photo_service.dart';
 import '../../../services/car_outbox.dart';
 import '../models/fleet_expense.dart';
 
@@ -57,10 +58,19 @@ class FleetExpenseService extends ChangeNotifier {
   FleetExpenseService({
     required this.accountId,
     FleetExpenseRemote? remote,
-  }) : _remote = remote ?? const SupabaseFleetExpenseRemote();
+    Future<String> Function(Uint8List jpeg)? uploadPhoto,
+  })  : _remote = remote ?? const SupabaseFleetExpenseRemote(),
+        _uploadPhoto = uploadPhoto ?? PhotoService.instance.upload;
 
   final String accountId;
   final FleetExpenseRemote _remote;
+  final Future<String> Function(Uint8List jpeg) _uploadPhoto;
+
+  /// Invoice photos waiting to be sent, by expense id.
+  Map<String, String> _pendingPhotos = {};
+
+  bool hasPendingPhoto(String expenseId) =>
+      _pendingPhotos.containsKey(expenseId);
 
   List<FleetExpense> _items = const [];
   Set<String> _deletedIds = {};
@@ -75,6 +85,7 @@ class FleetExpenseService extends ChangeNotifier {
 
   String get _key => 'fleet_expenses_$accountId';
   String get _deletedKey => 'fleet_expenses_deleted_$accountId';
+  String get _photosKey => 'fleet_expense_photos_$accountId';
 
   List<FleetExpense> forVehicle(String vehicleId) =>
       _items.where((e) => e.vehicleId == vehicleId).toList(growable: false);
@@ -93,7 +104,31 @@ class FleetExpenseService extends ChangeNotifier {
       }
     }
     _deletedIds = (prefs.getStringList(_deletedKey) ?? const []).toSet();
+    try {
+      _pendingPhotos = ((jsonDecode(prefs.getString(_photosKey) ?? '{}') as Map)
+          .cast<String, String>());
+    } catch (_) {
+      _pendingPhotos = {};
+    }
     notifyListeners();
+  }
+
+  /// Sends the photos that waited; each one then goes with its expense.
+  Future<void> _sendPendingPhotos() async {
+    for (final entry in [..._pendingPhotos.entries]) {
+      final i = _items.indexWhere((e) => e.id == entry.key);
+      if (i < 0) {
+        _pendingPhotos.remove(entry.key);
+        continue;
+      }
+      final path = await _uploadPhoto(base64Decode(entry.value));
+      _items = [
+        for (final e in _items)
+          e.id == entry.key ? e.copyWith(receiptPath: path, synced: false) : e,
+      ];
+      _pendingPhotos.remove(entry.key);
+      await _save();
+    }
   }
 
   /// Sends what the server lacks, then takes the server's list.
@@ -101,6 +136,7 @@ class FleetExpenseService extends ChangeNotifier {
   Future<bool> sync() async {
     if (!_onServer) return true;
     try {
+      await _sendPendingPhotos();
       for (final id in [..._deletedIds]) {
         await _remote.delete(id);
         _deletedIds.remove(id);
@@ -134,6 +170,9 @@ class FleetExpenseService extends ChangeNotifier {
   }
 
   Future<void> add(FleetExpense expense) async {
+    if (expense.pendingPhoto case final photo?) {
+      _pendingPhotos[expense.id] = base64Encode(photo);
+    }
     _items = _sorted([..._items.where((e) => e.id != expense.id), expense]);
     await _save();
     notifyListeners();
@@ -154,6 +193,7 @@ class FleetExpenseService extends ChangeNotifier {
   Future<void> remove(String id) async {
     final wasSynced = _items.any((e) => e.id == id && e.synced);
     _items = _items.where((e) => e.id != id).toList(growable: false);
+    _pendingPhotos.remove(id);
     if (wasSynced) _deletedIds.add(id);
     await _save();
     notifyListeners();
@@ -180,5 +220,6 @@ class FleetExpenseService extends ChangeNotifier {
       jsonEncode([for (final e in _items) e.toJson()]),
     );
     await prefs.setStringList(_deletedKey, _deletedIds.toList());
+    await prefs.setString(_photosKey, jsonEncode(_pendingPhotos));
   }
 }

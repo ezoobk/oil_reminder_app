@@ -36,6 +36,9 @@ class _FleetVehiclesScreenState extends State<FleetVehiclesScreen> {
   _Filter? _filter;
   String _query = '';
 
+  /// A department or branch, or null for all.
+  String? _group;
+
   @override
   Widget build(BuildContext context) {
     final all =
@@ -45,6 +48,13 @@ class _FleetVehiclesScreenState extends State<FleetVehiclesScreen> {
     // Opens on «تحتاج انتباهاً» while there is something to look at.
     final filter =
         _filter ?? (attention.isEmpty ? _Filter.all : _Filter.attention);
+    final groups = {
+      for (final s in all)
+        if ((s.car.groupLabel ?? '').trim().isNotEmpty)
+          s.car.groupLabel!.trim(),
+    }.toList()
+      ..sort();
+    final group = groups.contains(_group) ? _group : null;
     final q = _query.trim().toLowerCase();
     final shown = [
       for (final s in switch (filter) {
@@ -52,10 +62,12 @@ class _FleetVehiclesScreenState extends State<FleetVehiclesScreen> {
         _Filter.all => all,
         _Filter.stale => stale,
       })
-        if (q.isEmpty ||
-            s.car.carName.toLowerCase().contains(q) ||
-            s.car.plateNumber.toLowerCase().contains(q) ||
-            s.car.makeModelYearSummary.toLowerCase().contains(q))
+        if ((group == null || s.car.groupLabel?.trim() == group) &&
+            (q.isEmpty ||
+                (s.car.groupLabel ?? '').toLowerCase().contains(q) ||
+                s.car.carName.toLowerCase().contains(q) ||
+                s.car.plateNumber.toLowerCase().contains(q) ||
+                s.car.makeModelYearSummary.toLowerCase().contains(q)))
           s,
     ];
 
@@ -182,6 +194,29 @@ class _FleetVehiclesScreenState extends State<FleetVehiclesScreen> {
                 ),
               ),
             ),
+            if (groups.isNotEmpty)
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: DropdownButton<String?>(
+                      value: group,
+                      hint: const Text('كل الأقسام'),
+                      borderRadius: BorderRadius.circular(14),
+                      underline: const SizedBox.shrink(),
+                      icon: const Icon(Icons.account_tree_outlined, size: 18),
+                      items: [
+                        const DropdownMenuItem(
+                            value: null, child: Text('كل الأقسام')),
+                        for (final g in groups)
+                          DropdownMenuItem(value: g, child: Text(g)),
+                      ],
+                      onChanged: (g) => setState(() => _group = g),
+                    ),
+                  ),
+                ),
+              ),
             if (shown.isEmpty)
               SliverToBoxAdapter(
                 child: Padding(
@@ -227,9 +262,12 @@ class FleetVehicleRow extends StatelessWidget {
     final car = status.car;
     final level = status.level;
     final theme = Theme.of(context);
-    final plate = car.plateNumber.trim().isEmpty
-        ? ''
-        : 'لوحة ${plateText(car.plateNumber)} · ';
+    final group = (car.groupLabel ?? '').trim();
+    final plate = [
+      if (group.isNotEmpty) group,
+      if (car.plateNumber.trim().isNotEmpty)
+        'لوحة ${plateText(car.plateNumber)}',
+    ].map((p) => '$p · ').join();
     return Material(
       color: theme.colorScheme.surfaceContainerLowest,
       shape: RoundedRectangleBorder(

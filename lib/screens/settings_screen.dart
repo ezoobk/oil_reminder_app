@@ -17,6 +17,7 @@ class SettingsScreen extends StatefulWidget {
     required this.onProfileChanged,
     this.onLogout,
     this.onAccountDeleted,
+    this.onOpenSharedVehicles,
   });
 
   final UserProfile profile;
@@ -26,6 +27,9 @@ class SettingsScreen extends StatefulWidget {
 
   /// Called once the account was deleted on the server.
   final VoidCallback? onAccountDeleted;
+
+  /// «مركبات مشتركة معي» (accounts on the server).
+  final VoidCallback? onOpenSharedVehicles;
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -413,6 +417,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
             // Accounts on the server only; local demo accounts have no password
             // to change here.
             if (RemoteAuthService.instance.hasSession) ...[
+              if (widget.onOpenSharedVehicles != null) ...[
+                const SizedBox(height: 14),
+                section(
+                  child: row(
+                    title: 'مركبات مشتركة معي',
+                    subtitle: 'سيارات شركة أو أسطول تحدّث عدادها ومصاريفها',
+                    onTap: widget.onOpenSharedVehicles,
+                    trailing: Icon(
+                      Icons.chevron_left,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              ],
               const SizedBox(height: 14),
               section(
                 child: row(

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../fleet/models/fleet_expense.dart';
+import '../../fleet/models/fleet_pricing.dart';
 import '../models/admin_models.dart';
 import '../repositories/admin_repository.dart';
 
@@ -10,10 +11,16 @@ class AdminFleetsScreen extends StatefulWidget {
     super.key,
     required this.repository,
     required this.actor,
+    this.loadPricing = FleetPricingStore.load,
+    this.savePricing = FleetPricingStore.save,
   });
 
   final AdminRepository repository;
   final AdminAccount actor;
+
+  /// The fleet plan's price; replaced in tests.
+  final Future<FleetPricing> Function() loadPricing;
+  final Future<void> Function(FleetPricing) savePricing;
 
   @override
   State<AdminFleetsScreen> createState() => _AdminFleetsScreenState();
@@ -25,6 +32,7 @@ class _AdminFleetsScreenState extends State<AdminFleetsScreen> {
   String? _error;
   String _search = '';
   bool? _activeFilter;
+  FleetPricing _pricing = const FleetPricing();
 
   bool get _canManage =>
       widget.actor.hasPermission(AdminPermission.manageWorkshops);
@@ -42,6 +50,7 @@ class _AdminFleetsScreenState extends State<AdminFleetsScreen> {
     });
     try {
       final list = await widget.repository.loadFleets();
+      _pricing = await widget.loadPricing();
       if (!mounted) return;
       setState(() {
         _fleets = list;
@@ -110,6 +119,86 @@ class _AdminFleetsScreenState extends State<AdminFleetsScreen> {
     }
   }
 
+  static double? _num(String t) {
+    final v = double.tryParse(t.trim().replaceAll(',', '.'));
+    return v == null || v < 0 ? null : v;
+  }
+
+  Future<void> _editPricing() async {
+    final price =
+        TextEditingController(text: _pricing.pricePerVehicle?.toString() ?? '');
+    final min =
+        TextEditingController(text: _pricing.monthlyMinimum?.toString() ?? '');
+    final note = TextEditingController(text: _pricing.note);
+    final saved = await showDialog<FleetPricing>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('سعر باقة الأسطول'),
+        content: SizedBox(
+          width: 420,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'اتركه فارغاً حتى تحدّد السعر: لا يظهر للأساطيل أي مبلغ قبل ذلك.',
+                style: TextStyle(fontSize: 13),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: price,
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
+                decoration: const InputDecoration(
+                    labelText: 'السعر لكل مركبة شهرياً', suffixText: 'د.ل'),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: min,
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
+                decoration: const InputDecoration(
+                    labelText: 'الحد الأدنى الشهري (اختياري)',
+                    suffixText: 'د.ل'),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: note,
+                maxLength: 300,
+                decoration: const InputDecoration(
+                    labelText: 'ملاحظة تظهر للأساطيل (اختياري)',
+                    hintText: 'مثال: الدفع نقداً أو تحويلاً كل شهر'),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
+          FilledButton(
+            onPressed: () => Navigator.pop(
+              ctx,
+              FleetPricing(
+                pricePerVehicle: _num(price.text),
+                monthlyMinimum: _num(min.text),
+                note: note.text,
+              ),
+            ),
+            child: const Text('حفظ'),
+          ),
+        ],
+      ),
+    );
+    if (saved == null) return;
+    try {
+      await widget.savePricing(saved);
+      if (mounted) setState(() => _pricing = saved);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text('تعذّر حفظ السعر. تأكد من تشغيل الترحيل 0019: $e')));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -153,6 +242,21 @@ class _AdminFleetsScreenState extends State<AdminFleetsScreen> {
               ],
             ),
             const SizedBox(height: 16),
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.sell_outlined),
+                title: const Text('سعر باقة الأسطول'),
+                subtitle: Text([
+                  _pricing.label,
+                  if (_pricing.note.trim().isNotEmpty) _pricing.note.trim(),
+                ].join(' · ')),
+                trailing: _canManage
+                    ? TextButton(
+                        onPressed: _editPricing, child: const Text('تعديل'))
+                    : null,
+              ),
+            ),
+            const SizedBox(height: 8),
             if (_loading)
               const Padding(
                 padding: EdgeInsets.all(32),
@@ -202,6 +306,8 @@ class _AdminFleetsScreenState extends State<AdminFleetsScreen> {
                       if (f.phone.isNotEmpty) f.phone,
                       '${f.vehicleCount} مركبة',
                       'مصاريف الشهر ${formatLyd(f.spentThisMonth)}',
+                      if (_pricing.monthlyFor(f.vehicleCount) case final due?)
+                        'الباقة ${formatLyd(due)} شهرياً',
                     ].join(' · ')),
                     isThreeLine: true,
                     trailing: Row(

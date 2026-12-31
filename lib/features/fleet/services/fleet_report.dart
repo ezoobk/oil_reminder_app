@@ -101,6 +101,7 @@ class FleetMonthReport {
       [
         'المركبة',
         'اللوحة',
+        'القسم',
         'العداد الحالي',
         'الحالة',
         'عدد العمليات',
@@ -112,6 +113,7 @@ class FleetMonthReport {
           return [
             s.car.carName,
             s.car.plateNumber,
+            (s.car.groupLabel ?? '').trim(),
             s.car.currentKm,
             '${s.level.label}: ${s.reason}',
             own.length,

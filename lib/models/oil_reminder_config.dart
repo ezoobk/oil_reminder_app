@@ -174,6 +174,7 @@ class OilReminderConfig {
     this.odometerPhotoPath,
     this.odometerPhotoKm,
     this.qrToken,
+    this.groupLabel,
   });
 
   final String id;
@@ -209,6 +210,10 @@ class OilReminderConfig {
   /// The car's opaque QR code on the server (e.g. ADD-7KQ4-M2XP, 0014);
   /// null until the car has been synced.
   final String? qrToken;
+
+  /// A fleet's department or branch («فرع بنغازي»); null when never set,
+  /// so cars of people who never use it send nothing new to the server.
+  final String? groupLabel;
 
   /// The photo of the current reading, if it has one.
   String? get currentOdometerPhoto =>
@@ -437,6 +442,7 @@ class OilReminderConfig {
     String? odometerPhotoPath,
     int? odometerPhotoKm,
     String? qrToken,
+    String? groupLabel,
   }) {
     return OilReminderConfig(
       id: id ?? this.id,
@@ -475,6 +481,7 @@ class OilReminderConfig {
       odometerPhotoPath: odometerPhotoPath ?? this.odometerPhotoPath,
       odometerPhotoKm: odometerPhotoKm ?? this.odometerPhotoKm,
       qrToken: qrToken ?? this.qrToken,
+      groupLabel: groupLabel ?? this.groupLabel,
     );
   }
 
@@ -506,6 +513,7 @@ class OilReminderConfig {
         if (odometerPhotoPath != null) 'odometerPhotoPath': odometerPhotoPath,
         if (odometerPhotoKm != null) 'odometerPhotoKm': odometerPhotoKm,
         if (qrToken != null) 'qrToken': qrToken,
+        if (groupLabel != null) 'groupLabel': groupLabel,
       };
 
   factory OilReminderConfig.fromJson(Map<String, dynamic> json) {
@@ -572,6 +580,7 @@ class OilReminderConfig {
       odometerPhotoPath: json['odometerPhotoPath'] as String?,
       odometerPhotoKm: (json['odometerPhotoKm'] as num?)?.toInt(),
       qrToken: json['qrToken'] as String?,
+      groupLabel: json['groupLabel'] as String?,
     );
   }
 }
