@@ -1,3 +1,5 @@
+import '../../fleet/services/fleet_expense_service.dart';
+import '../../fleet/services/fleet_profile_store.dart';
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../models/oil_reminder_config.dart';
@@ -231,6 +233,49 @@ class LocalAdminRepository implements AdminRepository {
       targetId: adminId,
       details: isActive ? 'تم تفعيل الحساب الإداري' : 'تم إيقاف الحساب الإداري',
     );
+  }
+
+  static String _fleetActiveKey(String id) => 'fleet_admin_active_$id';
+
+  @override
+  Future<List<AdminFleetSummary>> loadFleets() async {
+    final prefs = await SharedPreferences.getInstance();
+    final now = DateTime.now();
+    final result = <AdminFleetSummary>[];
+    for (final a in await _storage.loadAccounts()) {
+      if (!a.isFleet) continue;
+      final fleet = await FleetProfileStore.load(a.id);
+      final cars = await _storage.loadCars(accountId: a.id);
+      final expenses = FleetExpenseService(accountId: a.id);
+      await expenses.load();
+      result.add(AdminFleetSummary(
+        id: a.id,
+        companyName: fleet.displayName,
+        username: a.username,
+        managerName: a.profile.displayName,
+        phone: a.profile.phoneNumber,
+        city: fleet.city.isNotEmpty ? fleet.city : a.profile.city,
+        isActive: prefs.getBool(_fleetActiveKey(a.id)) ?? true,
+        createdAt: a.createdAt,
+        vehicleCount: cars.length,
+        spentThisMonth: expenses.items
+            .where((e) =>
+                e.spentOn.year == now.year && e.spentOn.month == now.month)
+            .fold(0, (s, e) => s + e.amountLyd),
+      ));
+    }
+    result.sort((x, y) => y.createdAt.compareTo(x.createdAt));
+    return result;
+  }
+
+  @override
+  Future<void> setFleetActive({
+    required String fleetId,
+    required bool isActive,
+    required AdminAccount actor,
+  }) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_fleetActiveKey(fleetId), isActive);
   }
 
   @override

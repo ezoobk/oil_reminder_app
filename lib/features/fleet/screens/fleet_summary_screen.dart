@@ -6,6 +6,7 @@ import '../../../theme/addad_theme.dart';
 import '../models/fleet_expense.dart';
 import '../services/fleet_expense_service.dart';
 import '../services/fleet_status.dart';
+import 'fleet_report_export.dart';
 import 'fleet_vehicles_screen.dart';
 
 /// «ملخص الأسطول»: the numbers, then the vehicles that need attention.
@@ -49,11 +50,31 @@ class FleetSummaryScreen extends StatelessWidget {
                 32,
               ),
               children: [
-                Text('ملخص الأسطول',
-                    style: theme.textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: theme.colorScheme.primary,
-                    )),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text('ملخص الأسطول',
+                          style: theme.textTheme.headlineSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            color: theme.colorScheme.primary,
+                          )),
+                    ),
+                    if (cars.isNotEmpty)
+                      Builder(
+                        builder: (btn) => OutlinedButton.icon(
+                          onPressed: () => exportFleetMonthReport(
+                            btn,
+                            companyName: companyName,
+                            cars: cars,
+                            expenses: expenses,
+                            now: now,
+                          ),
+                          icon: const Icon(Icons.file_download_outlined),
+                          label: const Text('تصدير تقرير الشهر'),
+                        ),
+                      ),
+                  ],
+                ),
                 const SizedBox(height: 4),
                 Text('$companyName · ${summary.vehicleCount} مركبة',
                     style:

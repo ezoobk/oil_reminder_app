@@ -19,6 +19,7 @@ class RemoteProfile {
     this.workshopMapsUrl = '',
     this.workshopStatus = '',
     this.fleetName = '',
+    this.fleetActive = true,
   });
 
   final String id;
@@ -37,6 +38,9 @@ class RemoteProfile {
 
   /// The company name of a fleet account.
   final String fleetName;
+
+  /// False when the admin suspended the fleet.
+  final bool fleetActive;
 }
 
 class RemoteAuthResult {
@@ -308,7 +312,7 @@ class RemoteAuthService {
     if (role == AccountRole.fleet) {
       fleet = await _client
           .from('fleets')
-          .select('company_name')
+          .select('company_name, status')
           .eq('owner_id', user.id)
           .maybeSingle();
     }
@@ -332,6 +336,7 @@ class RemoteAuthService {
       workshopAddress: (workshop?['address'] as String?) ?? '',
       workshopMapsUrl: (workshop?['maps_url'] as String?) ?? '',
       fleetName: (fleet?['company_name'] as String?) ?? '',
+      fleetActive: fleet?['status'] != 'suspended',
       workshopStatus: (workshop?['status'] as String?) ?? '',
     );
   }

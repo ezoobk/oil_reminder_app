@@ -29,6 +29,7 @@ class FleetExpense {
     this.odometerKm,
     this.description = '',
     this.vendor = '',
+    this.receiptPath,
     this.synced = false,
   });
 
@@ -41,6 +42,9 @@ class FleetExpense {
   final int? odometerKm;
   final String description;
   final String vendor;
+
+  /// The invoice photo in the private bucket car-photos, if any.
+  final String? receiptPath;
 
   /// False until the server has the row.
   final bool synced;
@@ -60,6 +64,7 @@ class FleetExpense {
         odometerKm: odometerKm,
         description: description,
         vendor: vendor,
+        receiptPath: receiptPath,
         synced: synced ?? this.synced,
       );
 
@@ -76,6 +81,7 @@ class FleetExpense {
         'odometer_km': odometerKm,
         'description': description.trim(),
         'vendor': vendor.trim(),
+        'receipt_path': receiptPath,
       };
 
   factory FleetExpense.fromRow(Map<String, dynamic> row) => FleetExpense(
@@ -88,6 +94,7 @@ class FleetExpense {
         odometerKm: (row['odometer_km'] as num?)?.toInt(),
         description: row['description'] as String? ?? '',
         vendor: row['vendor'] as String? ?? '',
+        receiptPath: row['receipt_path'] as String?,
         synced: true,
       );
 

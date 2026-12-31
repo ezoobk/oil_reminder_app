@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../../models/oil_reminder_config.dart';
 import '../../../screens/dashboard_screen.dart';
+import '../../../screens/history_screen.dart';
+import '../../../services/photo_service.dart';
 import '../../../services/reminder_calculator.dart';
 import '../models/fleet_expense.dart';
 import '../services/fleet_expense_service.dart';
@@ -18,6 +20,7 @@ class FleetVehicleScreen extends StatelessWidget {
     required this.expenses,
     required this.onCarUpdated,
     required this.onEditCar,
+    this.canAddExpense = true,
   });
 
   final String carId;
@@ -27,6 +30,9 @@ class FleetVehicleScreen extends StatelessWidget {
   final FleetExpenseService expenses;
   final ValueChanged<OilReminderConfig> onCarUpdated;
   final ValueChanged<OilReminderConfig> onEditCar;
+
+  /// False while the fleet is suspended.
+  final bool canAddExpense;
 
   @override
   Widget build(BuildContext context) {
@@ -76,7 +82,11 @@ class FleetVehicleScreen extends StatelessWidget {
             onAddCar: () {},
             showHeader: false,
             showCarChips: false,
-            footer: _VehicleExpenses(car: car, expenses: expenses),
+            footer: _VehicleExpenses(
+              car: car,
+              expenses: expenses,
+              canAdd: canAddExpense,
+            ),
           ),
         );
       },
@@ -85,7 +95,13 @@ class FleetVehicleScreen extends StatelessWidget {
 }
 
 class _VehicleExpenses extends StatelessWidget {
-  const _VehicleExpenses({required this.car, required this.expenses});
+  const _VehicleExpenses({
+    required this.car,
+    required this.expenses,
+    required this.canAdd,
+  });
+
+  final bool canAdd;
 
   final OilReminderConfig car;
   final FleetExpenseService expenses;
@@ -118,7 +134,8 @@ class _VehicleExpenses extends StatelessWidget {
           String title,
           String sub,
           double? cost,
-          String? expenseId
+          String? expenseId,
+          String? receipt
         })>[
           for (final e in own)
             (
@@ -131,6 +148,7 @@ class _VehicleExpenses extends StatelessWidget {
               ].join(' · '),
               cost: e.amountLyd,
               expenseId: e.id,
+              receipt: e.receiptPath,
             ),
           for (final h in car.history)
             (
@@ -144,6 +162,7 @@ class _VehicleExpenses extends StatelessWidget {
                   '${ReminderCalculator.formatArabicDate(h.changedAt)} · العداد ${ReminderCalculator.formatNumber(h.odometerKm)}',
               cost: h.costLyd,
               expenseId: null,
+              receipt: h.receiptImagePath,
             ),
         ]..sort((a, b) => b.at.compareTo(a.at));
         final yearTotal = [
@@ -156,13 +175,14 @@ class _VehicleExpenses extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              OutlinedButton.icon(
-                onPressed: () => _add(context),
-                icon: const Icon(Icons.receipt_long_outlined),
-                label: const Text('مصروف أو فاتورة'),
-                style: OutlinedButton.styleFrom(
-                    minimumSize: const Size.fromHeight(52)),
-              ),
+              if (canAdd)
+                OutlinedButton.icon(
+                  onPressed: () => _add(context),
+                  icon: const Icon(Icons.receipt_long_outlined),
+                  label: const Text('مصروف أو فاتورة'),
+                  style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(52)),
+                ),
               const SizedBox(height: 14),
               Card(
                 margin: EdgeInsets.zero,
@@ -202,6 +222,16 @@ class _VehicleExpenses extends StatelessWidget {
                                 Text(formatLyd(a.cost!),
                                     style: const TextStyle(
                                         fontWeight: FontWeight.w600)),
+                              if (a.receipt case final path?
+                                  when path.isNotEmpty &&
+                                      PhotoService.instance.isAvailable)
+                                IconButton(
+                                  tooltip: 'صورة الفاتورة',
+                                  icon: const Icon(Icons.image_outlined,
+                                      size: 20),
+                                  onPressed: () => showStoredPhoto(context,
+                                      path: path, title: a.title),
+                                ),
                               if (a.expenseId != null)
                                 IconButton(
                                   tooltip: 'حذف المصروف',

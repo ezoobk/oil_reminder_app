@@ -227,6 +227,27 @@ class SupabaseAdminRepository implements AdminRepository {
   }
 
   @override
+  Future<List<AdminFleetSummary>> loadFleets() async {
+    final rows = await _client.rpc('admin_fleets') as List;
+    return [
+      for (final r in rows)
+        AdminFleetSummary.fromRow((r as Map).cast<String, dynamic>()),
+    ];
+  }
+
+  @override
+  Future<void> setFleetActive({
+    required String fleetId,
+    required bool isActive,
+    required AdminAccount actor,
+  }) async {
+    await _client.rpc('admin_set_fleet_status', params: {
+      'p_fleet': fleetId,
+      'p_status': isActive ? 'active' : 'suspended',
+    });
+  }
+
+  @override
   Future<void> setWorkshopCertified({
     required String workshopId,
     required bool isCertified,
@@ -279,9 +300,7 @@ class SupabaseAdminRepository implements AdminRepository {
             username: p['username'] as String? ?? '',
             passwordHash: '',
             salt: '',
-            role: p['role'] == 'workshop'
-                ? AccountRole.workshop
-                : AccountRole.customer,
+            role: AccountRole.fromName(p['role'] as String?),
             profile: UserProfile(
               displayName: p['display_name'] as String? ?? '',
               phoneNumber: p['phone'] as String? ?? '',

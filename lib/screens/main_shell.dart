@@ -198,6 +198,9 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       try {
         await _expenses!.load();
         _fleetProfile = await FleetProfileStore.load(_account.id);
+        unawaited(FleetProfileStore.refresh(_account.id).then((p) {
+          if (p != null && mounted) setState(() => _fleetProfile = p);
+        }));
       } catch (e) {
         debugPrint('MainShell: fleet data not read: $e');
       }
@@ -508,6 +511,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         expenses: _expenses!,
         onCarUpdated: _updateCar,
         onEditCar: _openEditCar,
+        canAddExpense: _fleetProfile.isActive,
       ),
     ));
     // A server copy waits while a page is open over the shell.
@@ -517,14 +521,39 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   Widget _buildFleet(List<Widget>? footer) {
     final cars = _cars;
     final company = _fleetProfile.displayName;
+    final active = _fleetProfile.isActive;
+    if (!active) {
+      footer = [
+        const Row(
+          children: [
+            Icon(Icons.pause_circle_outline,
+                size: 18, color: AddadColors.statusLate),
+            SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'حساب الأسطول موقوف من الإدارة: تبقى بياناتك ظاهرة وتحدّث عداداتها، '
+                'لكن لا تُضاف مركبات ولا مصاريف جديدة. تواصل مع إدارة عدّاد.',
+                style: TextStyle(fontSize: 13, color: AddadColors.statusLate),
+              ),
+            ),
+          ],
+        ),
+        ...?footer,
+      ];
+    }
     final pages = [
       FleetVehiclesScreen(
         cars: cars,
         companyName: company,
         onOpenVehicle: _openVehicle,
-        onAddVehicle: _openAddCar,
+        onAddVehicle: active ? _openAddCar : null,
       ),
-      FleetExpensesScreen(cars: cars, expenses: _expenses!),
+      FleetExpensesScreen(
+        cars: cars,
+        expenses: _expenses!,
+        canAdd: active,
+        companyName: company,
+      ),
       FleetSummaryScreen(
         cars: cars,
         expenses: _expenses!,

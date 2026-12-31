@@ -618,3 +618,45 @@ class AdminOverviewStats {
   /// From the server's pilot_metrics(): the decision-gate numbers.
   final Map<String, dynamic>? pilotMetrics;
 }
+
+/// A fleet (rental office or company) as the admin panel lists it.
+class AdminFleetSummary {
+  const AdminFleetSummary({
+    required this.id,
+    required this.companyName,
+    required this.username,
+    required this.managerName,
+    required this.phone,
+    required this.city,
+    required this.isActive,
+    required this.createdAt,
+    required this.vehicleCount,
+    required this.spentThisMonth,
+  });
+
+  final String id;
+  final String companyName;
+  final String username;
+  final String managerName;
+  final String phone;
+  final String city;
+  final bool isActive;
+  final DateTime createdAt;
+  final int vehicleCount;
+  final double spentThisMonth;
+
+  factory AdminFleetSummary.fromRow(Map<String, dynamic> r) =>
+      AdminFleetSummary(
+        id: r['id'] as String,
+        companyName: r['company_name'] as String? ?? '',
+        username: r['username'] as String? ?? '',
+        managerName: r['manager_name'] as String? ?? '',
+        phone: r['phone'] as String? ?? '',
+        city: r['city'] as String? ?? '',
+        isActive: r['status'] != 'suspended',
+        createdAt: DateTime.tryParse(r['created_at'] as String? ?? '') ??
+            DateTime.now(),
+        vehicleCount: (r['vehicle_count'] as num?)?.toInt() ?? 0,
+        spentThisMonth: (r['spent_this_month'] as num?)?.toDouble() ?? 0,
+      );
+}

@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 
 import '../../../models/oil_reminder_config.dart';
+import '../../../screens/history_screen.dart';
+import '../../../services/photo_service.dart';
 import '../../../services/reminder_calculator.dart';
 import '../../../theme/addad_theme.dart';
 import '../models/fleet_expense.dart';
 import '../services/fleet_expense_service.dart';
 import '../services/fleet_status.dart';
 import 'fleet_expense_form_screen.dart';
+import 'fleet_report_export.dart';
 
 /// «المصاريف»: every expense of the fleet by month, with the month's total.
 class FleetExpensesScreen extends StatefulWidget {
@@ -14,10 +17,16 @@ class FleetExpensesScreen extends StatefulWidget {
     super.key,
     required this.cars,
     required this.expenses,
+    this.companyName = '',
+    this.canAdd = true,
   });
 
   final List<OilReminderConfig> cars;
   final FleetExpenseService expenses;
+  final String companyName;
+
+  /// False while the fleet is suspended.
+  final bool canAdd;
 
   @override
   State<FleetExpensesScreen> createState() => _FleetExpensesScreenState();
@@ -85,8 +94,25 @@ class _FleetExpensesScreenState extends State<FleetExpensesScreen> {
     final theme = Theme.of(context);
     final names = {for (final c in widget.cars) c.id: c.carName};
     return Scaffold(
-      appBar: AppBar(title: const Text('المصاريف')),
-      floatingActionButton: widget.cars.isEmpty
+      appBar: AppBar(
+        title: const Text('المصاريف'),
+        actions: [
+          if (widget.cars.isNotEmpty)
+            Builder(
+              builder: (btn) => TextButton.icon(
+                onPressed: () => exportFleetMonthReport(
+                  btn,
+                  companyName: widget.companyName,
+                  cars: widget.cars,
+                  expenses: widget.expenses,
+                ),
+                icon: const Icon(Icons.file_download_outlined),
+                label: const Text('تصدير تقرير الشهر'),
+              ),
+            ),
+        ],
+      ),
+      floatingActionButton: widget.cars.isEmpty || !widget.canAdd
           ? null
           : FloatingActionButton.extended(
               onPressed: _add,
@@ -168,9 +194,23 @@ class _FleetExpensesScreenState extends State<FleetExpensesScreen> {
                             if (!e.synced && widget.expenses.isOnServer)
                               'لم يُرفع بعد',
                           ].join(' · ')),
-                          trailing: Text(formatLyd(e.amountLyd),
-                              style:
-                                  const TextStyle(fontWeight: FontWeight.w600)),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if ((e.receiptPath ?? '').isNotEmpty &&
+                                  PhotoService.instance.isAvailable)
+                                IconButton(
+                                  tooltip: 'صورة الفاتورة',
+                                  icon: const Icon(Icons.image_outlined,
+                                      size: 20),
+                                  onPressed: () => showStoredPhoto(context,
+                                      path: e.receiptPath!, title: e.title),
+                                ),
+                              Text(formatLyd(e.amountLyd),
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.w600)),
+                            ],
+                          ),
                         ),
                     ],
                   ),

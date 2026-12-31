@@ -21,7 +21,9 @@ class FleetVehiclesScreen extends StatefulWidget {
   final List<OilReminderConfig> cars;
   final String companyName;
   final ValueChanged<OilReminderConfig> onOpenVehicle;
-  final VoidCallback onAddVehicle;
+
+  /// Null while the fleet is suspended: no new vehicles.
+  final VoidCallback? onAddVehicle;
 
   /// Fixed in tests.
   final DateTime? now;
@@ -58,7 +60,7 @@ class _FleetVehiclesScreenState extends State<FleetVehiclesScreen> {
     ];
 
     return Scaffold(
-      floatingActionButton: all.isEmpty
+      floatingActionButton: all.isEmpty || widget.onAddVehicle == null
           ? null
           : FloatingActionButton.extended(
               onPressed: widget.onAddVehicle,
@@ -319,7 +321,7 @@ class FleetLevelChip extends StatelessWidget {
 class _Empty extends StatelessWidget {
   const _Empty({required this.onAdd});
 
-  final VoidCallback onAdd;
+  final VoidCallback? onAdd;
 
   @override
   Widget build(BuildContext context) => Padding(

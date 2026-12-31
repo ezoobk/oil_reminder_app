@@ -1,17 +1,32 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../../../models/oil_reminder_config.dart';
+import '../../../services/photo_service.dart';
 import '../../../services/reminder_calculator.dart';
+import '../../../widgets/photo_attach_button.dart';
 import '../models/fleet_expense.dart';
 import '../services/fleet_expense_service.dart';
 
 /// «مصروف جديد» for one vehicle; pops the new [FleetExpense].
 class FleetExpenseFormScreen extends StatefulWidget {
-  const FleetExpenseFormScreen({super.key, required this.car, this.now});
+  const FleetExpenseFormScreen({
+    super.key,
+    required this.car,
+    this.now,
+    this.uploadPhoto,
+    this.photosAvailable,
+  });
 
   final OilReminderConfig car;
   final DateTime? now;
+
+  /// Sends the invoice photo and returns its path; PhotoService by default.
+  final Future<String> Function(Uint8List jpeg)? uploadPhoto;
+
+  /// Photos need an account on the server; the default asks PhotoService.
+  final bool? photosAvailable;
 
   @override
   State<FleetExpenseFormScreen> createState() => _FleetExpenseFormScreenState();
@@ -26,6 +41,11 @@ class _FleetExpenseFormScreenState extends State<FleetExpenseFormScreen> {
       TextEditingController(text: '${widget.car.currentKm}');
   final _descriptionCtrl = TextEditingController();
   final _vendorCtrl = TextEditingController();
+  Uint8List? _photo;
+  bool _saving = false;
+
+  bool get _photosAvailable =>
+      widget.photosAvailable ?? PhotoService.instance.isAvailable;
 
   DateTime get _today {
     final n = widget.now ?? DateTime.now();
@@ -68,9 +88,28 @@ class _FleetExpenseFormScreenState extends State<FleetExpenseFormScreen> {
     if (picked != null) setState(() => _date = picked);
   }
 
-  void _save() {
+  Future<void> _save() async {
+    if (_saving) return;
     if (!(_formKey.currentState?.validate() ?? false)) return;
     final km = int.tryParse(_odometerCtrl.text.trim());
+    String? receiptPath;
+    if (_photo case final bytes?) {
+      setState(() => _saving = true);
+      try {
+        receiptPath =
+            await (widget.uploadPhoto ?? PhotoService.instance.upload)(bytes);
+      } catch (e) {
+        debugPrint('FleetExpenseForm: photo not uploaded: $e');
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text(
+                'حُفظ المصروف بدون صورة الفاتورة: تعذّر رفعها. تأكد من الاتصال.'),
+            behavior: SnackBarBehavior.floating,
+          ));
+        }
+      }
+      if (!mounted) return;
+    }
     Navigator.of(context).pop(FleetExpense(
       id: FleetExpenseService.newId(),
       vehicleId: widget.car.id,
@@ -80,6 +119,7 @@ class _FleetExpenseFormScreenState extends State<FleetExpenseFormScreen> {
       odometerKm: km,
       description: _descriptionCtrl.text.trim(),
       vendor: _vendorCtrl.text.trim(),
+      receiptPath: receiptPath,
     ));
   }
 
@@ -108,10 +148,14 @@ class _FleetExpenseFormScreenState extends State<FleetExpenseFormScreen> {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
           child: FilledButton(
-            onPressed: _save,
+            onPressed: _saving ? null : _save,
             style:
                 FilledButton.styleFrom(minimumSize: const Size.fromHeight(54)),
-            child: const Text('حفظ المصروف'),
+            child: _saving
+                ? const SizedBox.square(
+                    dimension: 22,
+                    child: CircularProgressIndicator(strokeWidth: 2.4))
+                : const Text('حفظ المصروف'),
           ),
         ),
       ),
@@ -213,6 +257,13 @@ class _FleetExpenseFormScreenState extends State<FleetExpenseFormScreen> {
                 counterText: '',
               ),
             ),
+            if (_photosAvailable) ...[
+              const SizedBox(height: 12),
+              PhotoAttachButton(
+                label: 'إرفاق صورة الفاتورة',
+                onChanged: (b) => _photo = b,
+              ),
+            ],
           ],
         ),
       ),

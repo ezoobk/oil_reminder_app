@@ -4,6 +4,7 @@ import '../../../widgets/addad_brand.dart';
 import '../../../theme/addad_theme.dart';
 import '../models/admin_models.dart';
 import '../repositories/admin_repository.dart';
+import 'admin_fleets_screen.dart';
 import 'admin_news_screen.dart';
 import 'admin_operations_reviews_screen.dart';
 import 'admin_overview_screen.dart';
@@ -66,6 +67,14 @@ class _AdminShellState extends State<AdminShell> {
           requiredPermission: AdminPermission.viewWorkshops,
           builder: (repo, actor) =>
               AdminWorkshopsScreen(repository: repo, actor: actor),
+        ),
+        _AdminNavItem(
+          id: 'fleets',
+          label: 'الأساطيل',
+          icon: Icons.local_shipping_outlined,
+          requiredPermission: AdminPermission.viewWorkshops,
+          builder: (repo, actor) =>
+              AdminFleetsScreen(repository: repo, actor: actor),
         ),
         _AdminNavItem(
           id: 'users',

@@ -229,7 +229,11 @@ class AuthRepository {
     if (profile.role == AccountRole.fleet) {
       await FleetProfileStore.save(
         profile.id,
-        FleetProfile(companyName: profile.fleetName, city: profile.city),
+        FleetProfile(
+          companyName: profile.fleetName,
+          city: profile.city,
+          isActive: profile.fleetActive,
+        ),
       );
     }
     return account;

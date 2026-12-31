@@ -64,6 +64,16 @@ abstract class AdminRepository {
   Future<AdminOverviewStats> loadOverviewStats();
 
   Future<List<AdminWorkshopSummary>> loadWorkshops();
+
+  /// Fleets (rental offices, companies) with their vehicle count.
+  Future<List<AdminFleetSummary>> loadFleets();
+
+  /// A suspended fleet keeps its data but adds no vehicles or expenses.
+  Future<void> setFleetActive({
+    required String fleetId,
+    required bool isActive,
+    required AdminAccount actor,
+  });
   Future<void> setWorkshopCertified({
     required String workshopId,
     required bool isCertified,
