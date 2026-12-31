@@ -165,7 +165,7 @@ class _CarQrDialogState extends State<_CarQrDialog> {
                   ),
                   if (plate.isNotEmpty)
                     Text(
-                      'اللوحة $plate',
+                      'اللوحة \u2066$plate\u2069',
                       style: const TextStyle(
                         fontSize: 13,
                         color: AddadColors.inkMuted,

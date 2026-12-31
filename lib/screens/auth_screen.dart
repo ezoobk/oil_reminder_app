@@ -92,6 +92,15 @@ class _AuthScreenState extends State<AuthScreen> {
           password: _passwordCtrl.text,
           expectedRole: _portal,
         );
+      } else if (_portal == AccountRole.fleet) {
+        result = await _auth.registerFleet(
+          companyName: _shopNameCtrl.text,
+          managerName: _displayNameCtrl.text,
+          username: _usernameCtrl.text,
+          password: _passwordCtrl.text,
+          phoneNumber: _phoneCtrl.text,
+          city: _cityCtrl.text,
+        );
       } else if (_portal == AccountRole.workshop) {
         result = await _auth.registerWorkshop(
           shopName: _shopNameCtrl.text,
@@ -183,11 +192,20 @@ class _AuthScreenState extends State<AuthScreen> {
     final colorScheme = Theme.of(context).colorScheme;
     final isRegister = _mode == _AuthMode.register;
     final isWorkshop = _portal == AccountRole.workshop;
+    final isFleet = _portal == AccountRole.fleet;
     final portalSavedAccounts =
         _savedAccounts.where((acc) => acc.role == _portal).toList();
 
     final light = Theme.of(context).brightness == Brightness.light;
     final (title, subtitle) = switch ((isRegister, isWorkshop)) {
+      _ when isFleet && !isRegister => (
+          'عدّاد للأساطيل',
+          'مركبات شركتك في قائمة واحدة: العداد والزيت والوثائق والمصاريف.',
+        ),
+      _ when isFleet => (
+          'تسجيل أسطول أو مكتب تأجير',
+          'أنت تُدخل بيانات كل مركبة بنفسك، دون تطبيق للسائقين.',
+        ),
       (false, false) => ('عدّاد', 'كل كيلومتر محسوب، والصيانة في موعدها.'),
       (false, true) => (
           'بوابة الورش ومراكز الزيوت',
@@ -259,7 +277,7 @@ class _AuthScreenState extends State<AuthScreen> {
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 color: AddadColors.surface,
-                                fontSize: isWorkshop ? 24 : 34,
+                                fontSize: isWorkshop || isFleet ? 24 : 34,
                                 fontWeight: FontWeight.w700,
                                 height: 1.1,
                               ),
@@ -338,6 +356,23 @@ class _AuthScreenState extends State<AuthScreen> {
                                           ),
                                         ],
                                       ),
+                                    ),
+                                    const SizedBox(height: 14),
+                                  ],
+                                  if (isRegister && isFleet) ...[
+                                    TextFormField(
+                                      controller: _shopNameCtrl,
+                                      textInputAction: TextInputAction.next,
+                                      decoration: const InputDecoration(
+                                        labelText: 'اسم الشركة أو المكتب *',
+                                        hintText: 'مثال: مكتب النجمة للتأجير',
+                                        prefixIcon:
+                                            Icon(Icons.business_outlined),
+                                      ),
+                                      validator: (value) => (value == null ||
+                                              value.trim().isEmpty)
+                                          ? 'أدخل اسم الشركة أو المكتب'
+                                          : null,
                                     ),
                                     const SizedBox(height: 14),
                                   ],
@@ -435,9 +470,11 @@ class _AuthScreenState extends State<AuthScreen> {
                                       controller: _displayNameCtrl,
                                       textInputAction: TextInputAction.next,
                                       decoration: InputDecoration(
-                                        labelText: isWorkshop
-                                            ? 'اسم المسؤول / المدير *'
-                                            : 'الاسم الكامل *',
+                                        labelText: isFleet
+                                            ? 'اسم مدير الأسطول *'
+                                            : isWorkshop
+                                                ? 'اسم المسؤول / المدير *'
+                                                : 'الاسم الكامل *',
                                         hintText: 'مثال: أحمد محمد',
                                         prefixIcon:
                                             const Icon(Icons.person_outline),
@@ -446,7 +483,7 @@ class _AuthScreenState extends State<AuthScreen> {
                                         if (isRegister &&
                                             (value == null ||
                                                 value.trim().isEmpty)) {
-                                          return isWorkshop
+                                          return isWorkshop || isFleet
                                               ? 'أدخل اسم المسؤول'
                                               : 'أدخل الاسم الكامل';
                                         }
@@ -583,7 +620,9 @@ class _AuthScreenState extends State<AuthScreen> {
                                       isRegister
                                           ? (isWorkshop
                                               ? 'إنشاء حساب الورشة والدخول'
-                                              : 'إنشاء الحساب والدخول')
+                                              : isFleet
+                                                  ? 'إنشاء حساب الأسطول والدخول'
+                                                  : 'إنشاء الحساب والدخول')
                                           : 'تسجيل الدخول',
                                     ),
                                     style: FilledButton.styleFrom(
@@ -591,6 +630,7 @@ class _AuthScreenState extends State<AuthScreen> {
                                     ),
                                   ),
                                   if (!isRegister &&
+                                      !isFleet &&
                                       FeatureFlags.enableDemoShortcuts) ...[
                                     const SizedBox(height: 10),
                                     OutlinedButton.icon(
@@ -654,7 +694,9 @@ class _AuthScreenState extends State<AuthScreen> {
                             child: Text(
                               isWorkshop
                                   ? 'تسجيل ورشة جديدة'
-                                  : 'إنشاء حساب جديد',
+                                  : isFleet
+                                      ? 'تسجيل أسطول جديد'
+                                      : 'إنشاء حساب جديد',
                               style: const TextStyle(
                                 fontSize: 15,
                                 fontWeight: FontWeight.w500,
@@ -764,7 +806,9 @@ class _PortalTabs extends StatelessWidget {
           children: [
             tab(AccountRole.customer, 'صاحب سيارة'),
             const SizedBox(width: 4),
-            tab(AccountRole.workshop, 'ورشة أو مركز زيوت'),
+            tab(AccountRole.workshop, 'ورشة زيوت'),
+            const SizedBox(width: 4),
+            tab(AccountRole.fleet, 'أسطول'),
           ],
         ),
       ),

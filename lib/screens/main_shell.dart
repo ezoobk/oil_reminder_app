@@ -22,6 +22,12 @@ import 'history_screen.dart';
 import 'my_cars_screen.dart';
 import 'my_workshop_screen.dart';
 import 'settings_screen.dart';
+import '../features/fleet/screens/fleet_expenses_screen.dart';
+import '../features/fleet/screens/fleet_summary_screen.dart';
+import '../features/fleet/screens/fleet_vehicle_screen.dart';
+import '../features/fleet/screens/fleet_vehicles_screen.dart';
+import '../features/fleet/services/fleet_expense_service.dart';
+import '../features/fleet/services/fleet_profile_store.dart';
 import 'shops_screen.dart';
 
 class MainShell extends StatefulWidget {
@@ -75,6 +81,15 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   int _tabIndex = 0;
   int _selectedCarIndex = 0;
 
+  /// A fleet account sees the fleet screens over the same cars.
+  bool get _isFleet => _account.isFleet;
+  FleetExpenseService? _expenses;
+  FleetProfile _fleetProfile = const FleetProfile();
+
+  /// For pages pushed over the shell (the fleet's vehicle page).
+  final ValueNotifier<List<OilReminderConfig>> _carsNotifier =
+      ValueNotifier(const []);
+
   @override
   void initState() {
     super.initState();
@@ -88,6 +103,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _retryTimer?.cancel();
+    _carsNotifier.dispose();
+    _expenses?.dispose();
     super.dispose();
   }
 
@@ -149,6 +166,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     );
     if (!mounted) return;
     if (result.reachedServer) {
+      unawaited(_expenses?.sync());
       unawaited(_refreshWorkshopLinks());
       unawaited(AnalyticsService.instance.logDueReminders(_cars));
     }
@@ -175,6 +193,15 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   }
 
   Future<void> _initApp() async {
+    if (_isFleet) {
+      _expenses = FleetExpenseService(accountId: _account.id);
+      try {
+        await _expenses!.load();
+        _fleetProfile = await FleetProfileStore.load(_account.id);
+      } catch (e) {
+        debugPrint('MainShell: fleet data not read: $e');
+      }
+    }
     try {
       await _carSync.prepare(_account.id);
       var cars = await _storage.loadCars(accountId: _account.id);
@@ -472,6 +499,98 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     }
   }
 
+  Future<void> _openVehicle(OilReminderConfig car) async {
+    _carsNotifier.value = _cars;
+    await Navigator.of(context).push<void>(MaterialPageRoute(
+      builder: (_) => FleetVehicleScreen(
+        carId: car.id,
+        cars: _carsNotifier,
+        expenses: _expenses!,
+        onCarUpdated: _updateCar,
+        onEditCar: _openEditCar,
+      ),
+    ));
+    // A server copy waits while a page is open over the shell.
+    unawaited(_syncCars());
+  }
+
+  Widget _buildFleet(List<Widget>? footer) {
+    final cars = _cars;
+    final company = _fleetProfile.displayName;
+    final pages = [
+      FleetVehiclesScreen(
+        cars: cars,
+        companyName: company,
+        onOpenVehicle: _openVehicle,
+        onAddVehicle: _openAddCar,
+      ),
+      FleetExpensesScreen(cars: cars, expenses: _expenses!),
+      FleetSummaryScreen(
+        cars: cars,
+        expenses: _expenses!,
+        companyName: company,
+        onOpenVehicle: _openVehicle,
+        onShowAllVehicles: () => setState(() => _tabIndex = 0),
+      ),
+      SettingsScreen(
+        profile: _profile,
+        username: _account.username,
+        onProfileChanged: _saveProfile,
+        onLogout: _handleLogout,
+        onAccountDeleted: _handleAccountDeleted,
+      ),
+    ];
+    const destinations = [
+      (Icons.local_shipping_outlined, Icons.local_shipping, 'المركبات'),
+      (Icons.receipt_long_outlined, Icons.receipt_long, 'المصاريف'),
+      (Icons.insights_outlined, Icons.insights, 'الملخص'),
+      (Icons.settings_outlined, Icons.settings, 'الإعدادات'),
+    ];
+    final index = _tabIndex.clamp(0, pages.length - 1);
+    final body = IndexedStack(index: index, children: pages);
+    if (MediaQuery.sizeOf(context).width >= 900) {
+      // On a computer: the side menu of the web design.
+      return Scaffold(
+        persistentFooterButtons: footer,
+        body: Row(
+          children: [
+            _FleetSideMenu(
+              company: company,
+              selected: index,
+              destinations: [for (final d in destinations) (d.$1, d.$3)],
+              onSelected: (i) => setState(() => _tabIndex = i),
+            ),
+            Expanded(
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1100),
+                  child: body,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    return Scaffold(
+      persistentFooterButtons: footer,
+      body: body,
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: index,
+        onDestinationSelected: (i) => setState(() => _tabIndex = i),
+        destinations: [
+          for (final d in destinations)
+            NavigationDestination(
+              icon: Icon(d.$1),
+              selectedIcon: Icon(d.$2),
+              label: d.$3,
+            ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_loading) {
@@ -480,46 +599,54 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       );
     }
 
-    return Scaffold(
-      persistentFooterButtons: _refusedCarNames.isNotEmpty
-          ? [
-              Row(
-                children: [
-                  const Icon(
-                    Icons.error_outline,
-                    size: 18,
-                    color: AddadColors.statusLate,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'لم يقبل الخادم بيانات «${_refusedCarNames.join('، ')}»، فلم تُحفظ إلا على هذا الهاتف. '
-                      'افتح السيارة من «تعديل» وصحّح قراءات العداد ثم احفظ.',
-                      style: const TextStyle(
-                        fontSize: 13,
-                        color: AddadColors.statusLate,
-                      ),
+    if (!identical(_carsNotifier.value, _cars)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _carsNotifier.value = _cars;
+      });
+    }
+    final List<Widget>? footer = _refusedCarNames.isNotEmpty
+        ? [
+            Row(
+              children: [
+                const Icon(
+                  Icons.error_outline,
+                  size: 18,
+                  color: AddadColors.statusLate,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'لم يقبل الخادم بيانات «${_refusedCarNames.join('، ')}»، فلم تُحفظ إلا على هذا الهاتف. '
+                    'افتح السيارة من «تعديل» وصحّح قراءات العداد ثم احفظ.',
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: AddadColors.statusLate,
                     ),
                   ),
-                ],
-              ),
-            ]
-          : _hasUnsentChanges
-              ? const [
-                  Row(
-                    children: [
-                      Icon(Icons.cloud_upload_outlined, size: 18),
-                      SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          'تغييراتك محفوظة على الهاتف، وسنرفعها تلقائياً عند توفر الاتصال',
-                          style: TextStyle(fontSize: 13),
-                        ),
+                ),
+              ],
+            ),
+          ]
+        : _hasUnsentChanges
+            ? const [
+                Row(
+                  children: [
+                    Icon(Icons.cloud_upload_outlined, size: 18),
+                    SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'تغييراتك محفوظة على الهاتف، وسنرفعها تلقائياً عند توفر الاتصال',
+                        style: TextStyle(fontSize: 13),
                       ),
-                    ],
-                  ),
-                ]
-              : null,
+                    ),
+                  ],
+                ),
+              ]
+            : null;
+    if (_isFleet) return _buildFleet(footer);
+
+    return Scaffold(
+      persistentFooterButtons: footer,
       body: IndexedStack(
         index: _tabIndex,
         children: [
@@ -621,6 +748,83 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
             selectedIcon: Icon(Icons.settings),
             label: 'الإعدادات',
           ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FleetSideMenu extends StatelessWidget {
+  const _FleetSideMenu({
+    required this.company,
+    required this.selected,
+    required this.destinations,
+    required this.onSelected,
+  });
+
+  final String company;
+  final int selected;
+  final List<(IconData, String)> destinations;
+  final ValueChanged<int> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 240,
+      color: AddadColors.petrol,
+      padding: const EdgeInsets.fromLTRB(16, 28, 16, 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text('عدّاد',
+              style: TextStyle(
+                  color: AddadColors.surface,
+                  fontSize: 22,
+                  fontWeight: FontWeight.w700)),
+          const Text('للأساطيل',
+              style: TextStyle(color: Color(0xFF9FB8B6), fontSize: 12)),
+          const SizedBox(height: 6),
+          Text(company,
+              maxLines: 2,
+              style: const TextStyle(color: Color(0xFFC9D8D6), fontSize: 13)),
+          const SizedBox(height: 28),
+          for (var i = 0; i < destinations.length; i++)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Material(
+                color: i == selected ? AddadColors.gold : Colors.transparent,
+                borderRadius: BorderRadius.circular(10),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(10),
+                  onTap: () => onSelected(i),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 14, vertical: 12),
+                    child: Row(
+                      children: [
+                        Icon(destinations[i].$1,
+                            size: 20,
+                            color: i == selected
+                                ? AddadColors.petrol
+                                : AddadColors.surface),
+                        const SizedBox(width: 10),
+                        Text(
+                          destinations[i].$2,
+                          style: TextStyle(
+                            color: i == selected
+                                ? AddadColors.petrol
+                                : AddadColors.surface,
+                            fontWeight: i == selected
+                                ? FontWeight.w600
+                                : FontWeight.w400,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
     );

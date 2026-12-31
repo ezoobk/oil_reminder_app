@@ -150,11 +150,7 @@ class StorageService {
         if (PasswordHasher.verify(
             password, account.salt, account.passwordHash)) {
           if (expectedRole != null && account.role != expectedRole) {
-            return AuthResult(
-              error: expectedRole == AccountRole.workshop
-                  ? 'هذا حساب شخصي لصاحب سيارة، يرجى الدخول من بوابة أصحاب السيارات'
-                  : 'هذا حساب خاص بالورش ومراكز الزيوت، يرجى الدخول من بوابة الورش',
-            );
+            return AuthResult(error: account.role.wrongPortalMessage);
           }
           await setActiveAccountId(account.id);
           return AuthResult(account: account);

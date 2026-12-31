@@ -1,3 +1,4 @@
+import '../features/fleet/services/fleet_profile_store.dart';
 import '../features/workshop/models/workshop_models.dart';
 import '../features/workshop/services/workshop_storage_service.dart';
 import '../models/user_settings.dart';
@@ -46,11 +47,7 @@ class AuthRepository {
 
     if (expectedRole != null && profile.role != expectedRole) {
       await _remote.signOut();
-      return AuthResult(
-        error: expectedRole == AccountRole.workshop
-            ? 'هذا حساب شخصي لصاحب سيارة، يرجى الدخول من بوابة أصحاب السيارات'
-            : 'هذا حساب خاص بالورش ومراكز الزيوت، يرجى الدخول من بوابة الورش',
-      );
+      return AuthResult(error: profile.role.wrongPortalMessage);
     }
 
     final account = await _ensureLocalMirror(profile);
@@ -82,6 +79,53 @@ class AuthRepository {
       role: AccountRole.customer,
       phone: phoneNumber,
       city: city,
+    );
+    if (!result.isSuccess) return AuthResult(error: result.error);
+
+    final account = await _ensureLocalMirror(result.profile!);
+    await _storage.setActiveAccountId(account.id);
+    AnalyticsService.instance.trackUserSignedUp(userId: account.id, city: city);
+    return AuthResult(account: account);
+  }
+
+  /// A rental office or company; the manager adds every vehicle.
+  Future<AuthResult> registerFleet({
+    required String companyName,
+    required String managerName,
+    required String username,
+    required String password,
+    String phoneNumber = '',
+    String city = '',
+  }) async {
+    if (companyName.trim().isEmpty) {
+      return const AuthResult(error: 'يرجى إدخال اسم الشركة أو المكتب');
+    }
+    if (!isRemote) {
+      final result = await _storage.registerAccount(
+        username: username,
+        displayName: managerName,
+        password: password,
+        phoneNumber: phoneNumber,
+        city: city,
+        role: AccountRole.fleet,
+      );
+      if (result.account case final account?) {
+        await FleetProfileStore.save(
+          account.id,
+          FleetProfile(companyName: companyName.trim(), city: city.trim()),
+        );
+      }
+      return result;
+    }
+
+    final result = await _remote.signUp(
+      username: username,
+      password: password,
+      displayName: managerName.trim().isNotEmpty ? managerName : companyName,
+      role: AccountRole.fleet,
+      phone: phoneNumber,
+      city: city,
+      shopName: companyName,
     );
     if (!result.isSuccess) return AuthResult(error: result.error);
 
@@ -181,6 +225,12 @@ class AuthRepository {
 
     if (profile.role == AccountRole.workshop && profile.workshopId != null) {
       await _ensureLocalWorkshop(profile, seedLoyalty: seedLoyalty);
+    }
+    if (profile.role == AccountRole.fleet) {
+      await FleetProfileStore.save(
+        profile.id,
+        FleetProfile(companyName: profile.fleetName, city: profile.city),
+      );
     }
     return account;
   }

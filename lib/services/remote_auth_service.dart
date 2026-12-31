@@ -18,6 +18,7 @@ class RemoteProfile {
     this.workshopAddress = '',
     this.workshopMapsUrl = '',
     this.workshopStatus = '',
+    this.fleetName = '',
   });
 
   final String id;
@@ -33,6 +34,9 @@ class RemoteProfile {
 
   /// pending | active | suspended | rejected (empty for customers).
   final String workshopStatus;
+
+  /// The company name of a fleet account.
+  final String fleetName;
 }
 
 class RemoteAuthResult {
@@ -105,7 +109,8 @@ class RemoteAuthService {
           'display_name': displayName.trim(),
           'phone': phone.trim(),
           'city': city.trim(),
-          'role': role == AccountRole.workshop ? 'workshop' : 'customer',
+          'role': role.name,
+          if (role == AccountRole.fleet) 'company_name': shopName.trim(),
           if (role == AccountRole.workshop) ...{
             'shop_name': shopName.trim(),
             'address': address.trim(),
@@ -299,6 +304,14 @@ class RemoteAuthService {
 
     final role = AccountRole.fromName(row['role'] as String?);
     Map<String, dynamic>? workshop;
+    Map<String, dynamic>? fleet;
+    if (role == AccountRole.fleet) {
+      fleet = await _client
+          .from('fleets')
+          .select('company_name')
+          .eq('owner_id', user.id)
+          .maybeSingle();
+    }
     if (role == AccountRole.workshop) {
       workshop = await _client
           .from('workshops')
@@ -318,6 +331,7 @@ class RemoteAuthService {
       shopName: (workshop?['shop_name'] as String?) ?? '',
       workshopAddress: (workshop?['address'] as String?) ?? '',
       workshopMapsUrl: (workshop?['maps_url'] as String?) ?? '',
+      fleetName: (fleet?['company_name'] as String?) ?? '',
       workshopStatus: (workshop?['status'] as String?) ?? '',
     );
   }

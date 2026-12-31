@@ -511,7 +511,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // The plate is shown; the VIN only when there is no plate.
-    expect(find.text('اللوحة 1234 أ ب'), findsOneWidget);
+    expect(find.text('اللوحة \u20661234 أ ب\u2069'), findsOneWidget);
     expect(find.textContaining('JTDBU4EE9A9123456'), findsNothing);
 
     // Hero status banner and trigger label are removed; only oil type remains.

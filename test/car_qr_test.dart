@@ -118,7 +118,7 @@ void main() {
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
     expect(find.text('ADD-7KQ4-M2XP'), findsOneWidget);
-    expect(find.text('اللوحة 4821 أ'), findsOneWidget);
+    expect(find.text('اللوحة \u20664821 أ\u2069'), findsOneWidget);
     expect(find.textContaining('ahmed'), findsNothing);
     expect(find.textContaining('JTDBR32E720012345'), findsNothing);
     expect(find.textContaining(car.id), findsNothing);

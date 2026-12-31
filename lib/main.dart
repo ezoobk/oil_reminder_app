@@ -131,7 +131,10 @@ class _OilReminderAppState extends State<OilReminderApp> {
       darkTheme: AddadTheme.dark(),
       // On a computer the phone layout is kept in a centred column instead of
       // stretching across the screen; layouts that read the width see 600.
-      builder: (context, child) => _PhoneWidth(child: child!),
+      // A fleet manager on a computer gets the full-width dashboard.
+      builder: (context, child) => _activeAccount?.isFleet ?? false
+          ? child!
+          : _PhoneWidth(child: child!),
       home: _checkingAuth
           ? const Scaffold(
               body: Center(child: CircularProgressIndicator()),

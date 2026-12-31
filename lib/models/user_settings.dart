@@ -143,11 +143,24 @@ class PasswordHasher {
 
 enum AccountRole {
   customer,
-  workshop;
+  workshop,
+
+  /// A rental office or company: the manager enters every vehicle's data.
+  fleet;
 
   String get arabicLabel => switch (this) {
         AccountRole.customer => 'صاحب سيارة',
         AccountRole.workshop => 'ورشة / محل زيوت',
+        AccountRole.fleet => 'أسطول / مكتب تأجير',
+      };
+
+  /// Said when this account signs in from another portal.
+  String get wrongPortalMessage => switch (this) {
+        AccountRole.customer =>
+          'هذا حساب شخصي لصاحب سيارة، يرجى الدخول من بوابة أصحاب السيارات',
+        AccountRole.workshop =>
+          'هذا حساب خاص بالورش ومراكز الزيوت، يرجى الدخول من بوابة الورش',
+        AccountRole.fleet => 'هذا حساب أسطول، يرجى الدخول من بوابة الأساطيل',
       };
 
   static AccountRole fromName(String? value) {
@@ -218,6 +231,7 @@ class UserAccount {
 
   bool get isWorkshop => role == AccountRole.workshop;
   bool get isCustomer => role == AccountRole.customer;
+  bool get isFleet => role == AccountRole.fleet;
   bool get isWorkshopOwner =>
       isWorkshop && staffRole == WorkshopStaffRole.owner;
 

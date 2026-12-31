@@ -41,6 +41,9 @@ class DashboardScreen extends StatefulWidget {
     this.onOpenMyWorkshop,
     this.workshopStorage,
     this.workshopViewFor,
+    this.showHeader = true,
+    this.showCarChips = true,
+    this.footer,
   });
 
   final List<OilReminderConfig> cars;
@@ -66,6 +69,12 @@ class DashboardScreen extends StatefulWidget {
   /// What «ورشتي» shows for a car; defaults to the car's local history.
   final CustomerWorkshopView Function(OilReminderConfig car)? workshopViewFor;
 
+  /// The fleet's vehicle page shows one car under its own app bar: no logo
+  /// header, no car chips, and [footer] in place of the news.
+  final bool showHeader;
+  final bool showCarChips;
+  final Widget? footer;
+
   @override
   State<DashboardScreen> createState() => _DashboardScreenState();
 }
@@ -86,7 +95,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       initialPage: _clampedIndex,
       viewportFraction: 1,
     );
-    _loadPublishedNews();
+    if (widget.footer == null) _loadPublishedNews();
   }
 
   Future<void> _loadPublishedNews() async {
@@ -551,55 +560,56 @@ class _DashboardScreenState extends State<DashboardScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              header,
-              SizedBox(
-                height: 40,
-                child: ListView.separated(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  scrollDirection: Axis.horizontal,
-                  itemCount: cars.length + 1,
-                  separatorBuilder: (_, __) => const SizedBox(width: 8),
-                  itemBuilder: (context, index) {
-                    if (index == cars.length) {
-                      return Tooltip(
-                        message: 'إضافة سيارة',
-                        child: InkResponse(
-                          onTap: widget.onAddCar,
-                          radius: 24,
-                          child: Container(
-                            width: 40,
-                            height: 40,
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              border:
-                                  Border.all(color: const Color(0xFF9FB0AE)),
+              if (widget.showHeader) header,
+              if (widget.showCarChips)
+                SizedBox(
+                  height: 40,
+                  child: ListView.separated(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    scrollDirection: Axis.horizontal,
+                    itemCount: cars.length + 1,
+                    separatorBuilder: (_, __) => const SizedBox(width: 8),
+                    itemBuilder: (context, index) {
+                      if (index == cars.length) {
+                        return Tooltip(
+                          message: 'إضافة سيارة',
+                          child: InkResponse(
+                            onTap: widget.onAddCar,
+                            radius: 24,
+                            child: Container(
+                              width: 40,
+                              height: 40,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                border:
+                                    Border.all(color: const Color(0xFF9FB0AE)),
+                              ),
+                              child: Icon(Icons.add,
+                                  size: 20, color: theme.colorScheme.primary),
                             ),
-                            child: Icon(Icons.add,
-                                size: 20, color: theme.colorScheme.primary),
                           ),
+                        );
+                      }
+                      final isSelected = index == _clampedIndex;
+                      return ChoiceChip(
+                        label: Text(cars[index].carName),
+                        selected: isSelected,
+                        showCheckmark: false,
+                        selectedColor: theme.colorScheme.primary,
+                        labelStyle: TextStyle(
+                          color: isSelected
+                              ? theme.colorScheme.onPrimary
+                              : theme.colorScheme.onSurface,
+                          fontWeight:
+                              isSelected ? FontWeight.w500 : FontWeight.w400,
                         ),
+                        side: isSelected ? BorderSide.none : null,
+                        onSelected: (_) => _goToPage(index),
                       );
-                    }
-                    final isSelected = index == _clampedIndex;
-                    return ChoiceChip(
-                      label: Text(cars[index].carName),
-                      selected: isSelected,
-                      showCheckmark: false,
-                      selectedColor: theme.colorScheme.primary,
-                      labelStyle: TextStyle(
-                        color: isSelected
-                            ? theme.colorScheme.onPrimary
-                            : theme.colorScheme.onSurface,
-                        fontWeight:
-                            isSelected ? FontWeight.w500 : FontWeight.w400,
-                      ),
-                      side: isSelected ? BorderSide.none : null,
-                      onSelected: (_) => _goToPage(index),
-                    );
-                  },
+                    },
+                  ),
                 ),
-              ),
               const SizedBox(height: 14),
               _AutoHeightPageView(
                 controller: _pageController,
@@ -708,7 +718,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   ),
                 ),
               const SizedBox(height: 4),
-              news,
+              widget.footer ?? news,
             ],
           ),
         ),
@@ -1048,7 +1058,7 @@ class _CarDashboardCard extends StatelessWidget {
                       runSpacing: 6,
                       children: [
                         if (config.plateNumber.isNotEmpty)
-                          tag('اللوحة ${config.plateNumber}'),
+                          tag('اللوحة \u2066${config.plateNumber.trim()}\u2069'),
                         if (config.plateNumber.isEmpty && config.vin.isNotEmpty)
                           tag('الشاصي ${config.vin}'),
                         if (oilSummary.isNotEmpty)

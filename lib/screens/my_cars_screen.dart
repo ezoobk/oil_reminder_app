@@ -149,7 +149,7 @@ class _CarSummaryCard extends StatelessWidget {
           car.makeModelYearSummary != car.carName)
         car.makeModelYearSummary,
       if (car.plateNumber.isNotEmpty)
-        'اللوحة ${car.plateNumber}'
+        'اللوحة \u2066${car.plateNumber.trim()}\u2069'
       else if (car.vin.isNotEmpty)
         'الشاصي ${car.vin}',
     ].join(' · ');
