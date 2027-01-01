@@ -72,9 +72,17 @@ jobs:
             --dart-define=SENTRY_DSN="$SENTRY_DSN"
 
       - name: Assemble the site
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         run: |
           mkdir -p site
           cp -r docs/. site/
+          # The web account-deletion page talks to the server with the same
+          # public key as the app (never the service_role key).
+          sed -i -e "s#__SUPABASE_URL__#${SUPABASE_URL}#" \
+                 -e "s#__SUPABASE_ANON_KEY__#${SUPABASE_ANON_KEY}#" site/delete-account.html
+          ! grep -q "__SUPABASE_" site/delete-account.html
           cp -r build/admin-web site/admin
           cp -r build/web site/app
           # Version-stamp the app files: a phone that cached an older
