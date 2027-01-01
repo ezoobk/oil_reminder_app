@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config/supabase_config.dart';
 import '../models/user_settings.dart';
+import 'network_errors.dart';
 
 /// Profile row as stored in Supabase (`profiles` + the owner's `workshops` row).
 class RemoteProfile {
@@ -130,8 +131,7 @@ class RemoteAuthService {
       return RemoteAuthResult(error: _mapAuthError(e));
     } catch (e) {
       debugPrint('RemoteAuthService.signUp failed: $e');
-      return const RemoteAuthResult(
-          error: 'تعذّر الاتصال بالخادم، تحقق من الإنترنت');
+      return RemoteAuthResult(error: NetworkErrors.describe(e));
     }
   }
 
@@ -160,8 +160,7 @@ class RemoteAuthService {
       return RemoteAuthResult(error: _mapAuthError(e));
     } catch (e) {
       debugPrint('RemoteAuthService.signIn failed: $e');
-      return const RemoteAuthResult(
-          error: 'تعذّر الاتصال بالخادم، تحقق من الإنترنت');
+      return RemoteAuthResult(error: NetworkErrors.describe(e));
     }
   }
 
@@ -179,11 +178,14 @@ class RemoteAuthService {
         email: emailFor(username),
         password: current,
       );
-    } on AuthException {
-      return 'كلمة المرور الحالية غير صحيحة';
+    } on AuthException catch (e) {
+      // A lost connection also arrives as an AuthException.
+      return NetworkErrors.isNetwork(e)
+          ? NetworkErrors.message
+          : 'كلمة المرور الحالية غير صحيحة';
     } catch (e) {
       debugPrint('RemoteAuthService.changePassword (check) failed: $e');
-      return 'تعذّر الاتصال بالخادم، تحقق من الإنترنت';
+      return NetworkErrors.describe(e);
     }
     try {
       await _client.auth.updateUser(UserAttributes(password: next));
@@ -192,7 +194,7 @@ class RemoteAuthService {
       return _mapAuthError(e);
     } catch (e) {
       debugPrint('RemoteAuthService.changePassword failed: $e');
-      return 'تعذّر الاتصال بالخادم، تحقق من الإنترنت';
+      return NetworkErrors.describe(e);
     }
   }
 
@@ -210,11 +212,13 @@ class RemoteAuthService {
         email: emailFor(username),
         password: password,
       );
-    } on AuthException {
-      return 'كلمة المرور غير صحيحة';
+    } on AuthException catch (e) {
+      return NetworkErrors.isNetwork(e)
+          ? NetworkErrors.message
+          : 'كلمة المرور غير صحيحة';
     } catch (e) {
       debugPrint('RemoteAuthService.deleteMyAccount (check) failed: $e');
-      return 'تعذّر الاتصال بالخادم، تحقق من الإنترنت';
+      return NetworkErrors.describe(e);
     }
     final uid = _client.auth.currentUser?.id;
     if (uid == null) return 'تعذّر التحقق من الحساب. حاول مرة أخرى';
@@ -226,10 +230,11 @@ class RemoteAuthService {
       await _client.rpc('delete_my_account');
     } on PostgrestException catch (e) {
       debugPrint('RemoteAuthService.deleteMyAccount failed: ${e.message}');
-      return 'تعذّر حذف الحساب. حاول مرة أخرى أو راسل الدعم';
+      return NetworkErrors.describe(e,
+          fallback: 'تعذّر حذف الحساب. حاول مرة أخرى أو راسل الدعم');
     } catch (e) {
       debugPrint('RemoteAuthService.deleteMyAccount failed: $e');
-      return 'تعذّر الاتصال بالخادم، تحقق من الإنترنت';
+      return NetworkErrors.describe(e);
     }
     await signOut();
     return null;
@@ -273,7 +278,7 @@ class RemoteAuthService {
       return profileErrorMessage(e.code, e.message);
     } catch (e) {
       debugPrint('RemoteAuthService.updateProfile failed: $e');
-      return 'تعذّر الاتصال بالخادم، تحقق من الإنترنت';
+      return NetworkErrors.describe(e);
     }
   }
 
@@ -286,7 +291,9 @@ class RemoteAuthService {
     if (message.contains('invalid_phone')) {
       return 'رقم جوال غير صحيح، مثل 0912345678';
     }
-    return 'تعذّر حفظ البيانات: $message';
+    return NetworkErrors.clean(message) == NetworkErrors.message
+        ? NetworkErrors.message
+        : 'تعذّر حفظ البيانات. حاول مرة أخرى.';
   }
 
   Future<RemoteProfile?> fetchCurrentProfile() async {
@@ -332,6 +339,8 @@ class RemoteAuthService {
   }
 
   String _mapAuthError(AuthException e) {
+    // «Failed host lookup», timeouts…: Auth reports them as AuthException.
+    if (NetworkErrors.isNetwork(e)) return NetworkErrors.message;
     final message = e.message.toLowerCase();
     if (message.contains('already registered') ||
         message.contains('already exists')) {
@@ -352,6 +361,6 @@ class RemoteAuthService {
     if (message.contains('rate limit')) {
       return 'محاولات كثيرة، انتظر قليلاً ثم حاول مجدداً';
     }
-    return 'تعذّر إتمام العملية: ${e.message}';
+    return NetworkErrors.generic;
   }
 }

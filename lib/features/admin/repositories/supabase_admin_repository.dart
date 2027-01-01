@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../config/supabase_config.dart';
 import '../../../models/platform_news_item.dart';
 import '../../../models/user_settings.dart';
+import '../../../services/network_errors.dart';
 import '../../../services/remote_auth_service.dart';
 import '../../workshop/models/workshop_models.dart';
 import '../../workshop/services/workshop_remote.dart';
@@ -331,7 +332,9 @@ class SupabaseAdminRepository implements AdminRepository {
           'لم نجد هذا المستخدم، أو هو حساب مدير.',
         final m when m.contains('admin_set_password') =>
           'شغّل الترحيل 0013_admin_password_reset.sql أولاً.',
-        _ => 'تعذّر تعيين كلمة المرور: ${e.message}',
+        _ => NetworkErrors.clean(e.message) == NetworkErrors.message
+            ? NetworkErrors.message
+            : 'تعذّر تعيين كلمة المرور.',
       });
     }
   }
@@ -480,7 +483,9 @@ class SupabaseAdminRepository implements AdminRepository {
     } on PostgrestException catch (e) {
       throw AdminPermissionException(e.message.contains('platform_news')
           ? 'شغّل الترحيل 0015_news_and_phone_lookup.sql أولاً.'
-          : 'تعذّر تحميل الأخبار: ${e.message}');
+          : NetworkErrors.clean(e.message) == NetworkErrors.message
+              ? NetworkErrors.message
+              : 'تعذّر تحميل الأخبار.');
     }
   }
 
@@ -497,7 +502,10 @@ class SupabaseAdminRepository implements AdminRepository {
         await _client.from('platform_news').insert(row);
       }
     } on PostgrestException catch (e) {
-      throw AdminPermissionException('تعذّر حفظ الخبر: ${e.message}');
+      throw AdminPermissionException(
+          NetworkErrors.clean(e.message) == NetworkErrors.message
+              ? NetworkErrors.message
+              : 'تعذّر حفظ الخبر.');
     }
   }
 

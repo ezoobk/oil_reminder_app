@@ -1,6 +1,8 @@
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+
+import '../../../services/network_errors.dart';
 import 'package:flutter/services.dart';
 
 import '../../../theme/addad_theme.dart';
@@ -64,7 +66,11 @@ class _TemporaryPasswordDialogState extends State<_TemporaryPasswordDialog> {
       await widget.onSet(widget.password);
       if (mounted) setState(() => _done = true);
     } catch (e) {
-      if (mounted) setState(() => _error = e.toString());
+      if (mounted) {
+        setState(() => _error = NetworkErrors.isNetwork(e)
+            ? NetworkErrors.message
+            : NetworkErrors.clean('$e'));
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
