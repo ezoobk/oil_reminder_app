@@ -473,7 +473,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         sharePositionOrigin: origin,
       );
     } catch (e) {
-      _showSnackBar('تعذر تصدير ملف التقويم: $e');
+      _showSnackBar('تعذر تصدير ملف التقويم. حاول مرة أخرى.');
     } finally {
       if (mounted) {
         setState(() => _exporting = false);
