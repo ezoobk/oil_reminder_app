@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../services/network_errors.dart';
 import '../../fleet/models/fleet_expense.dart';
 import '../../fleet/models/fleet_pricing.dart';
 import '../models/admin_models.dart';
@@ -61,8 +62,8 @@ class _AdminFleetsScreenState extends State<AdminFleetsScreen> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error =
-            'تعذّر تحميل الأساطيل. تأكد من تشغيل الترحيل 0018 ومن الاتصال.';
+        _error = NetworkErrors.describe(e,
+            fallback: 'تعذّر تحميل الأساطيل. تأكد من تشغيل الترحيل 0018.');
       });
     }
   }
@@ -114,7 +115,9 @@ class _AdminFleetsScreenState extends State<AdminFleetsScreen> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('تعذّر تغيير الحالة: $e')),
+        SnackBar(
+            content: Text(NetworkErrors.describe(e,
+                fallback: 'تعذّر تغيير الحالة. تأكد من تشغيل الترحيل 0018.'))),
       );
     }
   }
@@ -195,7 +198,8 @@ class _AdminFleetsScreenState extends State<AdminFleetsScreen> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text('تعذّر حفظ السعر. تأكد من تشغيل الترحيل 0019: $e')));
+          content: Text(NetworkErrors.describe(e,
+              fallback: 'تعذّر حفظ السعر. تأكد من تشغيل الترحيل 0019.'))));
     }
   }
 

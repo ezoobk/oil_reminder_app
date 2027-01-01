@@ -1,6 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../config/supabase_config.dart';
+import '../../../services/network_errors.dart';
 import '../models/fleet_expense.dart';
 
 /// Someone the owner lets edit a vehicle (migration 0019).
@@ -63,6 +64,7 @@ class VehicleSharingService {
 
   /// The Arabic reason for a refused call.
   static String errorMessage(Object e) {
+    if (NetworkErrors.isNetwork(e)) return NetworkErrors.message;
     final text = e is PostgrestException ? e.message : '$e';
     if (text.contains('user_not_found')) return 'لا يوجد حساب بهذا الاسم';
     if (text.contains('is_owner')) return 'هذا حسابك أنت';
@@ -73,7 +75,7 @@ class VehicleSharingService {
     if (text.contains('vehicle_editors') || text.contains('Could not find')) {
       return 'المشاركة تحتاج تشغيل الترحيل 0019 على الخادم';
     }
-    return 'تعذّر الاتصال بالخادم، حاول مرة أخرى';
+    return NetworkErrors.describe(e);
   }
 
   Future<List<VehicleEditor>> editorsOf(String vehicleId) async {
