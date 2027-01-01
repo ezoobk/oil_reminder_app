@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>حذف الحساب — عدّاد</title>
+<meta name="description" content="احذف حسابك في عدّاد وكل بياناته، من التطبيق أو من هذه الصفحة.">
+<!--
+  رابط هذه الصفحة هو ما يوضع في Google Play Console ← App content ← Data deletion.
+  عنوان الخادم ومفتاحه العام يوضعان تلقائياً في السكربت أدناه عند النشر
+  (pages.yml). المفتاح العام نفسه الموجود في التطبيق.
+-->
+<style>
+  :root { --petrol:#0E3B43; --gold:#E0A526; --bg:#F3F6F5; --border:#D3DDDB; --ink:#14171A; --muted:#55686A; --late:#B3261E; --late-bg:#F6E1DF; --good:#1D7A4B; --good-bg:#E2F0E8; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family:"Readex Pro", Tahoma, "Segoe UI", sans-serif; line-height:1.8; }
+  header { background:var(--petrol); color:var(--bg); padding:40px 20px 28px; }
+  .wrap { max-width:760px; margin:0 auto; padding:0 20px; }
+  header .wrap { padding:0; display:flex; align-items:center; gap:16px; }
+  header h1 { margin:0; font-size:26px; }
+  header p { margin:4px 0 0; color:#9FB8B6; font-size:14px; }
+  main { padding:28px 0 48px; }
+  section { background:#fff; border:1px solid var(--border); border-radius:20px; padding:20px 22px; margin-bottom:16px; }
+  h2 { margin:0 0 8px; font-size:18px; color:var(--petrol); }
+  ul, ol { margin:8px 0; padding-inline-start:22px; }
+  li { margin:4px 0; }
+  .note { color:var(--muted); font-size:14px; }
+  a { color:var(--petrol); }
+  label { display:block; font-size:14px; font-weight:600; margin:12px 0 4px; }
+  input { width:100%; font:inherit; font-size:16px; padding:12px 14px; border:1px solid var(--border); border-radius:12px; background:#fff; }
+  input:focus { outline:2px solid var(--petrol); border-color:var(--petrol); }
+  .ltr { direction:ltr; text-align:left; }
+  .check { display:flex; gap:10px; align-items:flex-start; margin-top:14px; font-size:14px; }
+  .check input { width:auto; margin-top:6px; }
+  button { font:inherit; font-size:16px; font-weight:700; border:0; border-radius:14px; padding:13px 20px; cursor:pointer; margin-top:16px; width:100%; }
+  .danger { background:var(--late); color:#fff; }
+  .danger:disabled { opacity:.5; cursor:default; }
+  .msg { border-radius:14px; padding:12px 14px; margin-top:14px; font-size:15px; display:none; }
+  .msg.err { display:block; background:var(--late-bg); color:#8C1D18; }
+  .msg.ok { display:block; background:var(--good-bg); color:#165E3A; }
+  .msg.busy { display:block; background:#F8EFD9; color:#7A5108; }
+  .en { direction:ltr; text-align:left; }
+  .en h2 { font-size:17px; }
+  footer { text-align:center; color:var(--muted); font-size:13px; padding-bottom:32px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <svg width="56" height="56" viewBox="0 0 120 120" aria-hidden="true">
+      <path d="M27.5 92.5 A46 46 0 1 1 92.5 92.5" fill="none" stroke="#F3F6F5" stroke-width="11" stroke-linecap="round"/>
+      <path d="M92.5 27.5 A46 46 0 0 1 92.5 92.5" fill="none" stroke="#E0A526" stroke-width="11" stroke-linecap="round"/>
+      <path d="M60 40 C60 40 45 58 45 68 A15 15 0 0 0 75 68 C75 58 60 40 60 40 Z" fill="#E0A526"/>
+    </svg>
+    <div>
+      <h1>حذف الحساب</h1>
+      <p>عدّاد · تذكير الزيت والصيانة</p>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section>
+    <h2>ثلاث طرق لحذف حسابك</h2>
+    <ol>
+      <li><strong>من التطبيق:</strong> الإعدادات ← حذف الحساب (للورشة: الورشة ← حذف حساب الورشة)، ثم أدخل كلمة المرور.</li>
+      <li><strong>من هذه الصفحة:</strong> أدخل اسم المستخدم وكلمة المرور بالأسفل. يُحذف الحساب فوراً.</li>
+      <li><strong>بالبريد</strong> إن نسيت كلمة المرور: راسلنا من <a id="mail" href="mailto:benkora1224@gmail.com?subject=%D8%B7%D9%84%D8%A8%20%D8%AD%D8%B0%D9%81%20%D8%AD%D8%B3%D8%A7%D8%A8%20%D8%B9%D8%AF%D9%91%D8%A7%D8%AF">benkora1224@gmail.com</a> واكتب اسم المستخدم ورقم الجوال المسجّلين. نتحقق منهما ونحذف الحساب خلال 30 يوماً، ونؤكد لك ذلك بالرد.</li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>ما الذي يُحذف</h2>
+    <ul>
+      <li>حسابك: اسم المستخدم والاسم ورقم الجوال والمدينة وكلمة المرور.</li>
+      <li>سياراتك أو مركباتك، وقراءات العداد، وسجل تغيير الزيت والصيانة، والمصاريف، ومواعيد التأمين والفحص والدمغة.</li>
+      <li>صور الفواتير والعداد، وشعار الورشة.</li>
+      <li>ربط سياراتك بالورشة، وزيارات بطاقة الولاء ومكافآتها، وتقييماتك، ومشاركة المركبات مع غيرك.</li>
+      <li>لحساب الورشة: الورشة نفسها، وقواعد بطاقة الولاء، واشتراكها. ولحساب الأسطول: الشركة ومركباتها ومصاريفها.</li>
+      <li>على الهاتف: ما حفظه التطبيق لهذا الحساب، عند حذفه من التطبيق. إن حذفته من هذه الصفحة، يخرج التطبيق من الحساب عند فتحه التالي.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>ما الذي يبقى، ولماذا</h2>
+    <ul>
+      <li>إن كنت ورشة: تغييرات الزيت التي سجّلتها لسيارات زبائنك تبقى في سجل سياراتهم باسم الورشة فقط، لأنها جزء من تاريخ سياراتهم. وأي سجل كتبته على بيانات غيرك يبقى بلا اسمك.</li>
+      <li>عدد حالات حذف الحسابات لأغراض الإحصاء، بلا أي بيانات تدل عليك.</li>
+      <li>نسخة احتياطية مشفّرة من قاعدة البيانات قد تحوي بياناتك حتى تنتهي مدتها: تُحذف تلقائياً بعد 90 يوماً على الأكثر، ولا تُستخدم إلا لاسترجاع الخدمة عند عطل.</li>
+    </ul>
+  </section>
+
+  <section id="form-section">
+    <h2>احذف حسابك الآن</h2>
+    <p class="note">الحذف نهائي ولا يمكن التراجع عنه. لا نعرف كلمة مرورك: تُرسل مباشرة إلى خادم عدّاد للتحقق منها.</p>
+    <form id="form" autocomplete="on" novalidate>
+      <label for="username">اسم المستخدم</label>
+      <input id="username" name="username" class="ltr" autocomplete="username" autocapitalize="none" spellcheck="false" inputmode="email" required>
+      <label for="password">كلمة المرور</label>
+      <input id="password" name="password" type="password" class="ltr" autocomplete="current-password" required>
+      <label class="check"><input id="confirm" type="checkbox"> <span>أفهم أن حسابي وكل بياناته ستُحذف نهائياً.</span></label>
+      <button id="submit" class="danger" type="submit" disabled>حذف الحساب نهائياً</button>
+    </form>
+    <div id="msg" class="msg" role="status" aria-live="polite"></div>
+  </section>
+
+  <section class="en" lang="en">
+    <h2>Delete your Addad account</h2>
+    <p>In the app: Settings → حذف الحساب (workshops: الورشة → حذف حساب الورشة). On this page: enter your username and password above; the account is deleted at once. Forgot your password? Email <a href="mailto:benkora1224@gmail.com">benkora1224@gmail.com</a> with your username and registered phone number; we delete it within 30 days and confirm.</p>
+    <p><strong>Deleted:</strong> your account and profile, cars or fleet vehicles, odometer readings, oil-change and maintenance history, expenses, document dates, invoice and odometer photos, workshop logo, workshop links, loyalty visits and rewards, reviews and vehicle sharing; for workshops also the workshop, its loyalty rules and subscription.</p>
+    <p><strong>Kept:</strong> oil changes a workshop recorded for its customers stay in those customers' car history under the workshop's name only; a count of deletions with nothing that identifies you; encrypted database backups expire within 90 days.</p>
+  </section>
+</main>
+
+<footer>
+  عدّاد · <a href="privacy-policy.html">سياسة الخصوصية</a>
+</footer>
+
+<script>
+(function () {
+  var URL_ = '__SUPABASE_URL__';
+  var KEY = '__SUPABASE_ANON_KEY__';
+  var DOMAIN = 'users.addad.app';
+  var configured = URL_.indexOf('https://') === 0 && KEY.indexOf('__') !== 0;
+
+  var form = document.getElementById('form');
+  var msg = document.getElementById('msg');
+  var btn = document.getElementById('submit');
+  var confirmBox = document.getElementById('confirm');
+
+  function say(kind, text) { msg.className = 'msg ' + kind; msg.textContent = text; }
+
+  if (!configured) {
+    form.style.display = 'none';
+    say('err', 'الحذف من هذه الصفحة غير متاح الآن. احذف حسابك من التطبيق، أو راسلنا بالبريد أعلاه.');
+    return;
+  }
+
+  confirmBox.addEventListener('change', function () { btn.disabled = !confirmBox.checked; });
+
+  function call(method, path, token, body) {
+    var headers = { apikey: KEY, 'Content-Type': 'application/json' };
+    if (token) headers.Authorization = 'Bearer ' + token;
+    return fetch(URL_ + path, {
+      method: method,
+      headers: headers,
+      body: body === undefined ? undefined : JSON.stringify(body)
+    }).then(function (r) {
+      return r.text().then(function (t) {
+        var data = null;
+        try { data = t ? JSON.parse(t) : null; } catch (e) { data = t; }
+        if (!r.ok) { var err = new Error('HTTP ' + r.status); err.status = r.status; err.data = data; throw err; }
+        return data;
+      });
+    });
+  }
+
+  // Removes every file in one folder of a bucket, 100 at a time.
+  function removeFolder(token, bucket, folder) {
+    return call('POST', '/storage/v1/object/list/' + bucket, token,
+        { prefix: folder + '/', limit: 100, offset: 0 })
+      .then(function (files) {
+        var names = (files || []).filter(function (f) { return f && f.id; })
+          .map(function (f) { return folder + '/' + f.name; });
+        if (!names.length) return;
+        return call('DELETE', '/storage/v1/object/' + bucket, token, { prefixes: names })
+          .then(function () { if (names.length === 100) return removeFolder(token, bucket, folder); });
+      });
+  }
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var username = document.getElementById('username').value.trim().toLowerCase();
+    var password = document.getElementById('password').value;
+    if (!/^[a-z0-9_.]{3,30}$/.test(username)) {
+      say('err', 'اكتب اسم المستخدم كما سجّلته: حروف إنجليزية وأرقام، بدون مسافات.');
+      return;
+    }
+    if (!password) { say('err', 'أدخل كلمة المرور.'); return; }
+    if (!confirmBox.checked) return;
+    btn.disabled = true;
+    say('busy', 'جارٍ التحقق من الحساب…');
+
+    var token, uid;
+    call('POST', '/auth/v1/token?grant_type=password', null,
+        { email: username + '@' + DOMAIN, password: password })
+      .catch(function (err) {
+        err.step = 'login';
+        throw err;
+      })
+      .then(function (session) {
+        token = session.access_token;
+        uid = session.user && session.user.id;
+        say('busy', 'جارٍ حذف الصور والبيانات…');
+        return call('GET', '/rest/v1/workshops?select=id&owner_id=eq.' + uid, token);
+      })
+      .then(function (workshops) {
+        var jobs = [removeFolder(token, 'car-photos', uid)];
+        (workshops || []).forEach(function (w) { jobs.push(removeFolder(token, 'workshop-logos', w.id)); });
+        // A photo that cannot be removed must not stop the deletion.
+        return Promise.all(jobs.map(function (j) { return j.catch(function () {}); }));
+      })
+      .then(function () { return call('POST', '/rest/v1/rpc/delete_my_account', token, {}); })
+      .then(function () {
+        call('POST', '/auth/v1/logout', token).catch(function () {});
+        form.reset();
+        form.style.display = 'none';
+        say('ok', 'حُذف حسابك ' + username + ' وكل بياناته. إن كان التطبيق مفتوحاً على هاتفك، يخرج من الحساب عند فتحه التالي.');
+      })
+      .catch(function (err) {
+        btn.disabled = !confirmBox.checked;
+        if (err && err.step === 'login' && err.status === 400) {
+          say('err', 'اسم المستخدم أو كلمة المرور غير صحيحة. نسيت كلمة المرور؟ راسلنا بالبريد أعلاه.');
+        } else if (err && err.status === 429) {
+          say('err', 'محاولات كثيرة. انتظر دقائق ثم حاول مرة أخرى.');
+        } else {
+          say('err', 'تعذّر الاتصال بالخادم أو إتمام الحذف. حاول مرة أخرى، أو راسلنا بالبريد أعلاه.');
+        }
+      });
+  });
+})();
+</script>
+</body>
+</html>

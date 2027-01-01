@@ -183,7 +183,9 @@ class _AdminTeamAuditScreenState extends State<AdminTeamAuditScreen> {
         children: [
           const TabBar(
             tabs: [
-              Tab(icon: Icon(Icons.admin_panel_settings_outlined), text: 'الطاقم الإداري'),
+              Tab(
+                  icon: Icon(Icons.admin_panel_settings_outlined),
+                  text: 'الطاقم الإداري'),
               Tab(icon: Icon(Icons.tune), text: 'إعدادات المنصة'),
               Tab(icon: Icon(Icons.history), text: 'سجل التدقيق'),
             ],
@@ -378,7 +380,8 @@ class _AdminTeamAuditScreenState extends State<AdminTeamAuditScreen> {
                       Padding(
                         padding: const EdgeInsets.all(20),
                         child: _logs.isEmpty
-                            ? const Center(child: Text('سجل التدقيق فارغ حالياً.'))
+                            ? const Center(
+                                child: Text('سجل التدقيق فارغ حالياً.'))
                             : ListView.separated(
                                 itemCount: _logs.length,
                                 separatorBuilder: (_, __) =>

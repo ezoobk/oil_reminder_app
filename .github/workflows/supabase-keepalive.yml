@@ -1,0 +1,98 @@
+# Free Supabase: keeps the project awake (free projects pause after a week
+# without activity) and takes an encrypted database backup every week.
+# GitHub runs scheduled workflows only from the default branch, so this
+# starts once it is on main. Run it by hand from the Actions tab too.
+#
+# Repo secrets:
+#   SUPABASE_URL, SUPABASE_ANON_KEY  (already set for the APK)
+#   SUPABASE_DB_URL     the Session pooler connection string from Supabase →
+#                       Connect (postgresql://postgres.<ref>:<password>@
+#                       aws-0-<region>.pooler.supabase.com:5432/postgres)
+#   BACKUP_PASSPHRASE   a long passphrase you keep; the backup is encrypted
+#                       with it, because artifacts of a public repository can
+#                       be downloaded by any signed-in GitHub user.
+# Without the last two, only the keep-alive runs.
+name: Supabase keep-alive and backup
+
+on:
+  schedule:
+    - cron: '17 3 * * 1,4'   # Monday and Thursday, 03:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  keepalive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Touch the project
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          # A database query as the public role: refused by the access rules
+          # (401, code 42501) but answered by Postgres, which counts as activity.
+          body=$(curl -s -w '\n%{http_code}' -H "apikey: $SUPABASE_ANON_KEY" \
+            "$SUPABASE_URL/rest/v1/subscription_plans?select=id&limit=1")
+          code=$(echo "$body" | tail -n1)
+          echo "database answered $code"
+          if [ "$code" != "200" ] && ! { [ "$code" = "401" ] && echo "$body" | grep -q 42501; }; then
+            echo "::error::Supabase answered $code: the project may be paused. Restore it from the dashboard."
+            exit 1
+          fi
+          auth=$(curl -s -o /dev/null -w '%{http_code}' -H "apikey: $SUPABASE_ANON_KEY" "$SUPABASE_URL/auth/v1/health")
+          echo "auth answered $auth"
+
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check the backup secrets
+        id: check
+        env:
+          DB: ${{ secrets.SUPABASE_DB_URL }}
+          PASS: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          if [ -z "$DB" ] || [ -z "$PASS" ]; then
+            echo "::notice::No SUPABASE_DB_URL / BACKUP_PASSPHRASE: backup skipped."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install pg_dump 17
+        if: steps.check.outputs.run == 'true'
+        run: |
+          sudo apt-get install -y -q curl ca-certificates >/dev/null
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list >/dev/null
+          sudo apt-get update -q >/dev/null
+          sudo apt-get install -y -q postgresql-client-17 >/dev/null
+
+      - name: Dump and encrypt
+        if: steps.check.outputs.run == 'true'
+        env:
+          DB: ${{ secrets.SUPABASE_DB_URL }}
+          PASS: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          stamp=$(date -u +%Y-%m-%d)
+          # Our tables, the accounts and the storage index (photos themselves
+          # stay in Storage). Schema and data, restorable with psql.
+          /usr/lib/postgresql/17/bin/pg_dump "$DB" \
+            --schema=public --schema=auth --schema=storage \
+            --no-owner --no-privileges --quote-all-identifiers \
+            | gzip -9 \
+            | gpg --batch --yes --symmetric --cipher-algo AES256 \
+                  --passphrase "$PASS" -o "addad-db-$stamp.sql.gz.gpg"
+          ls -la addad-db-*.gpg
+          echo "BACKUP=addad-db-$stamp.sql.gz.gpg" >> "$GITHUB_ENV"
+
+      - uses: actions/upload-artifact@v4
+        if: steps.check.outputs.run == 'true'
+        with:
+          name: supabase-backup
+          path: ${{ env.BACKUP }}
+          retention-days: 90

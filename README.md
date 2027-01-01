@@ -15,7 +15,7 @@
 cd oil_reminder_app
 flutter create . --platforms=android,ios
 flutter pub get
-flutter test
+flutter test --dart-define=ADDAD_DEMO=true
 flutter run
 ```
 

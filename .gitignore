@@ -52,3 +52,6 @@ app.*.map.json
 *.jks
 *.keystore
 supabase.env.json
+
+# Firebase (إعداد كل مطوّر/مشروع)
+/android/app/google-services.json

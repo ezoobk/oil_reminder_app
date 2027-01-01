@@ -15,7 +15,7 @@ class NotificationService {
   static const int _instantAlertId = 9002;
 
   static const String _channelId = 'oil_change_alarms';
-  static const String _channelName = 'منبه تغيير الزيت';
+  static const String _channelName = 'تذكير الصيانة';
   static const String _channelDescription =
       'تنبيهات موعد تغيير زيت السيارة وتحديث عداد المسافة';
 
@@ -96,7 +96,6 @@ class NotificationService {
         if (notifGranted != null) {
           granted = notifGranted;
         }
-        await androidImpl.requestExactAlarmsPermission();
       }
 
       final iosImpl = _plugin.resolvePlatformSpecificImplementation<
@@ -304,7 +303,8 @@ class NotificationService {
       final expiry = doc.date;
       if (expiry == null) continue;
 
-      final earlyDays = config.earlyWarningDays > 0 ? config.earlyWarningDays : 7;
+      final earlyDays =
+          config.earlyWarningDays > 0 ? config.earlyWarningDays : 7;
       final earlyDate = DateTime(
         expiry.year,
         expiry.month,
@@ -354,28 +354,17 @@ class NotificationService {
       localDateTime.millisecondsSinceEpoch,
     );
 
-    try {
-      await _plugin.zonedSchedule(
-        id: id,
-        title: title,
-        body: body,
-        scheduledDate: scheduledDate,
-        notificationDetails: _notificationDetails,
-        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-        matchDateTimeComponents: matchDateTimeComponents,
-      );
-    } catch (e) {
-      debugPrint('Exact alarm fallback to inexact: $e');
-      await _plugin.zonedSchedule(
-        id: id,
-        title: title,
-        body: body,
-        scheduledDate: scheduledDate,
-        notificationDetails: _notificationDetails,
-        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-        matchDateTimeComponents: matchDateTimeComponents,
-      );
-    }
+    // Inexact on purpose: a reminder at 9:00 may arrive a few minutes late,
+    // and Google Play restricts exact alarms to alarm-clock apps.
+    await _plugin.zonedSchedule(
+      id: id,
+      title: title,
+      body: body,
+      scheduledDate: scheduledDate,
+      notificationDetails: _notificationDetails,
+      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      matchDateTimeComponents: matchDateTimeComponents,
+    );
   }
 
   Future<bool> showImmediateAlert({

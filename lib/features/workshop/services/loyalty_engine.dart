@@ -59,22 +59,52 @@ class LoyaltyEngine {
     return idA.isNotEmpty && idB.isNotEmpty && idA == idB;
   }
 
+  /// Whether [record] is on the loyalty card today, as the server counts it:
+  /// oil changes only unless [anyService], and not older than [expiryMonths].
+  static bool countsOnCard(
+    WorkshopServiceRecord record, {
+    bool anyService = false,
+    int? expiryMonths,
+    DateTime? now,
+  }) {
+    if (!anyService && !record.serviceKind.isOilChange) return false;
+    if (expiryMonths == null) return true;
+    final today = now ?? DateTime.now();
+    final cutoff = DateTime(today.year, today.month - expiryMonths, today.day);
+    final day = DateTime(
+      record.servicedAt.year,
+      record.servicedAt.month,
+      record.servicedAt.day,
+    );
+    return day.isAfter(cutoff);
+  }
+
   static int countCompletedVisits({
     required List<WorkshopServiceRecord> records,
     required LoyaltyTrackingScope scope,
     required String carCode,
     required String carId,
     required String customerUsername,
+    bool anyService = false,
+    int? expiryMonths,
+    DateTime? now,
   }) {
     return records
         .where(
-          (r) => matchesRecordScope(
-            r,
-            scope: scope,
-            carCode: carCode,
-            carId: carId,
-            customerUsername: customerUsername,
-          ),
+          (r) =>
+              matchesRecordScope(
+                r,
+                scope: scope,
+                carCode: carCode,
+                carId: carId,
+                customerUsername: customerUsername,
+              ) &&
+              countsOnCard(
+                r,
+                anyService: anyService,
+                expiryMonths: expiryMonths,
+                now: now,
+              ),
         )
         .length;
   }
@@ -114,6 +144,9 @@ class LoyaltyEngine {
     required List<WorkshopServiceRecord> records,
     required List<LoyaltyRule> rules,
     required LoyaltyTrackingScope scope,
+    bool anyService = false,
+    int? expiryMonths,
+    DateTime? now,
   }) {
     final grouped = <String, List<WorkshopServiceRecord>>{};
     for (final record in records) {
@@ -131,7 +164,16 @@ class LoyaltyEngine {
       final list = entry.value
         ..sort((a, b) => b.servicedAt.compareTo(a.servicedAt));
       final latest = list.first;
-      final completedCount = list.length;
+      final completedCount = list
+          .where(
+            (r) => countsOnCard(
+              r,
+              anyService: anyService,
+              expiryMonths: expiryMonths,
+              now: now,
+            ),
+          )
+          .length;
       final evaluation = evaluate(
         rules: rules,
         completedVisits: completedCount,

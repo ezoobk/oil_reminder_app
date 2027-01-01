@@ -1,14 +1,34 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'config/supabase_config.dart';
+import 'theme/addad_theme.dart';
 import 'features/admin/models/admin_models.dart';
 import 'features/admin/repositories/admin_repository.dart';
 import 'features/admin/repositories/local_admin_repository.dart';
+import 'features/admin/repositories/supabase_admin_repository.dart';
 import 'features/admin/screens/admin_auth_screen.dart';
 import 'features/admin/screens/admin_shell.dart';
 
-void main() {
+/// With `--dart-define-from-file=supabase.env.json` the panel works on the
+/// server (log in with an account whose role is admin). Without it, it keeps
+/// the device-only demo data for development.
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(SuperAdminWebApp(repository: LocalAdminRepository()));
+  AdminRepository repository = LocalAdminRepository();
+  if (SupabaseConfig.isConfigured) {
+    try {
+      await Supabase.initialize(
+        url: SupabaseConfig.url,
+        anonKey: SupabaseConfig.anonKey,
+      );
+      SupabaseConfig.markInitialized();
+      repository = SupabaseAdminRepository();
+    } catch (e) {
+      debugPrint('تعذّر تهيئة Supabase، تعمل اللوحة محلياً: $e');
+    }
+  }
+  runApp(SuperAdminWebApp(repository: repository));
 }
 
 class SuperAdminWebApp extends StatefulWidget {
@@ -50,7 +70,7 @@ class _SuperAdminWebAppState extends State<SuperAdminWebApp> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'لوحة المسؤول الأعلى - منبه تغيير الزيت',
+      title: 'لوحة المسؤول · عدّاد',
       debugShowCheckedModeBanner: false,
       locale: const Locale('ar'),
       supportedLocales: const [
@@ -62,13 +82,7 @@ class _SuperAdminWebAppState extends State<SuperAdminWebApp> {
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
-      theme: ThemeData(
-        useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF0F766E),
-          brightness: Brightness.light,
-        ),
-      ),
+      theme: AddadTheme.light(),
       home: _checking
           ? const Scaffold(
               body: Center(child: CircularProgressIndicator()),

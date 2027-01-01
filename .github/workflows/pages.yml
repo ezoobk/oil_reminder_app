@@ -1,0 +1,117 @@
+# GitHub Pages: the privacy policy (same link as before), the admin panel
+# under /admin/ and the app itself under /app/ (Add to Home Screen on iPhone). Admin pages need an admin account to show anything; the
+# Supabase values are the public URL and publishable key (repo secrets).
+# One-time setup (repo Settings): Pages → Source: GitHub Actions, and
+# Environments → github-pages → allow the branch this runs from.
+name: Pages (policy + admin panel)
+
+on:
+  push:
+    branches: [claude/my-workshop-tab, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Check the Supabase secrets
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ]; then
+            echo "::error::Add SUPABASE_URL and SUPABASE_ANON_KEY under Settings → Secrets and variables → Actions."
+            exit 1
+          fi
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.3
+          cache: true
+
+      - run: flutter pub get
+
+      - name: Build the admin panel
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          base="/${GITHUB_REPOSITORY#*/}/admin/"
+          flutter build web -t lib/main_admin.dart --release \
+            --base-href "$base" --no-web-resources-cdn \
+            --dart-define=SUPABASE_URL="$SUPABASE_URL" \
+            --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY"
+          # Its own title, and kept out of search engines.
+          sed -i 's#<title>[^<]*</title>#<title>عدّاد — لوحة الإدارة</title><meta name="robots" content="noindex, nofollow">#' build/web/index.html
+
+      - name: Build the app for the web (installable on iPhone)
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
+        run: |
+          mv build/web build/admin-web
+          base="/${GITHUB_REPOSITORY#*/}/app/"
+          flutter build web -t lib/main.dart --release \
+            --base-href "$base" --no-web-resources-cdn \
+            --dart-define=SUPABASE_URL="$SUPABASE_URL" \
+            --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY" \
+            --dart-define=SENTRY_DSN="$SENTRY_DSN"
+
+      - name: Assemble the site
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          mkdir -p site
+          cp -r docs/. site/
+          # The web account-deletion page talks to the server with the same
+          # public key as the app (never the service_role key).
+          sed -i -e "s#__SUPABASE_URL__#${SUPABASE_URL}#" \
+                 -e "s#__SUPABASE_ANON_KEY__#${SUPABASE_ANON_KEY}#" site/delete-account.html
+          ! grep -q "__SUPABASE_" site/delete-account.html
+          cp -r build/admin-web site/admin
+          cp -r build/web site/app
+          # Version-stamp the app files: a phone that cached an older
+          # main.dart.js or loader must not mix it with this build.
+          v="${GITHUB_SHA::8}"
+          sed -i "s#flutter_bootstrap.js\"#flutter_bootstrap.js?v=$v\"#" site/app/index.html
+          sed -i "s#\"mainJsPath\":\"main.dart.js\"#\"mainJsPath\":\"main.dart.js?v=$v\"#" site/app/flutter_bootstrap.js
+          # The parts loaded on first use (customer, workshop) too. The loader
+          # escapes "?", so the version goes into their file names.
+          for f in site/app/main.dart.js_*.part.js; do
+            n=$(basename "$f" .part.js)
+            mv "$f" "site/app/$n.$v.part.js"
+            sed -i "s#\"$n.part.js\"#\"$n.$v.part.js\"#" site/app/main.dart.js
+          done
+          ! grep -qE 'main\.dart\.js_[0-9]+\.part\.js"' site/app/main.dart.js
+          grep -q "flutter_bootstrap.js?v=$v" site/app/index.html
+          grep -q "main.dart.js?v=$v" site/app/flutter_bootstrap.js
+          touch site/.nojekyll
+
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

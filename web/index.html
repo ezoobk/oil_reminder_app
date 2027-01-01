@@ -18,7 +18,7 @@
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="منبه تغيير الزيت — متابعة الصيانة والوثائق">
+  <meta name="description" content="عدّاد: تذكير بموعد تغيير الزيت والوثائق، وبطاقة ولاء ورشتك.">
 
   <!--
     Uncomment the tag below to lay the app out underneath the parts of the
@@ -34,17 +34,71 @@
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black">
-  <meta name="apple-mobile-web-app-title" content="منبه تغيير الزيت">
-  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+  <!-- iPhone: opens full screen from the home screen, like an app. -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="عدّاد">
+  <meta name="theme-color" content="#0E3B43">
+  <!-- iOS rounds the icon itself, so it must be the square, opaque one. -->
+  <link rel="apple-touch-icon" href="icons/Icon-maskable-192.png">
 
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png"/>
 
-  <title>منبه تغيير الزيت — متابعة الصيانة والوثائق</title>
+  <title>عدّاد — تذكير الزيت والصيانة</title>
   <link rel="manifest" href="manifest.json">
 </head>
-<body>
+<body style="background:#F3F6F5;margin:0">
+  <!-- Shown until the app draws its first screen; says what went wrong
+       instead of loading forever. -->
+  <div id="addad-loader" dir="rtl" style="position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;font-family:-apple-system,system-ui,'Segoe UI',Tahoma,sans-serif;color:#0E3B43;text-align:center;padding:24px">
+    <div style="width:46px;height:46px;border-radius:50%;border:4px solid #D7E2E0;border-top-color:#E0A526;animation:addad-spin 0.9s linear infinite"></div>
+    <div style="font-size:20px;font-weight:700">عدّاد</div>
+    <div id="addad-loader-text" style="font-size:14px;color:#4A6266;max-width:320px;line-height:1.7">جارٍ التحميل…</div>
+    <button id="addad-loader-retry" type="button" style="display:none;border:0;border-radius:12px;padding:12px 22px;background:#E0A526;color:#0E3B43;font:inherit;font-weight:700;font-size:15px">إعادة المحاولة</button>
+  </div>
+  <style>@keyframes addad-spin{to{transform:rotate(360deg)}}</style>
+  <script>
+    (function () {
+      var loader = document.getElementById('addad-loader');
+      var text = document.getElementById('addad-loader-text');
+      var retry = document.getElementById('addad-loader-retry');
+      var done = false;
+      function show(message) {
+        if (done) return;
+        text.textContent = message;
+        retry.style.display = 'block';
+      }
+      retry.onclick = function () {
+        var url = new URL(window.location.href);
+        url.searchParams.set('r', Date.now());
+        window.location.replace(url.toString());
+      };
+      window.addEventListener('flutter-first-frame', function () {
+        done = true;
+        loader.remove();
+      });
+      window.addEventListener('error', function (e) {
+        var t = e.target;
+        if (t && t.tagName === 'SCRIPT') {
+          show('تعذّر تحميل ملفات التطبيق. تأكد من الاتصال ثم أعد المحاولة.');
+        } else if (t === window || !t || !t.tagName) {
+          show('تعذّر تشغيل التطبيق (' + (e.message || 'خطأ') + '). أعد المحاولة.');
+        }
+      }, true);
+      window.addEventListener('unhandledrejection', function (e) {
+        show('تعذّر تشغيل التطبيق (' + ((e.reason && e.reason.message) || e.reason || 'خطأ') + '). أعد المحاولة.');
+      });
+      setTimeout(function () {
+        if (!done) {
+          text.textContent = 'أول فتح يحمّل التطبيق كاملاً (نحو 4 ميغابايت)، والمرات القادمة أسرع بكثير…';
+        }
+      }, 6000);
+      setTimeout(function () {
+        show('التحميل أبطأ من المعتاد. إن كانت الشبكة ضعيفة انتظر قليلاً، أو أعد المحاولة.');
+      }, 45000);
+    })();
+  </script>
   <!--
     You can customize the "flutter_bootstrap.js" script.
     This is useful to provide a custom configuration to the Flutter loader

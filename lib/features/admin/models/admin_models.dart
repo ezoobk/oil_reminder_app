@@ -1,3 +1,6 @@
+import 'dart:math';
+
+import '../../../config/feature_flags.dart';
 import '../../../models/oil_reminder_config.dart';
 import '../../../models/user_settings.dart';
 import '../../workshop/models/workshop_models.dart';
@@ -139,16 +142,22 @@ class AdminAccount {
       id: (json['id'] as String?)?.trim().isNotEmpty == true
           ? (json['id'] as String).trim()
           : 'adm-${now.microsecondsSinceEpoch}',
-      username: UserAccount.normalizeUsername((json['username'] as String?) ?? ''),
+      username:
+          UserAccount.normalizeUsername((json['username'] as String?) ?? ''),
       displayName: ((json['displayName'] as String?) ?? '').trim(),
       passwordHash: ((json['passwordHash'] as String?) ?? '').trim(),
       salt: ((json['salt'] as String?) ?? '').trim(),
       role: AdminRole.fromName(json['role'] as String?),
       isActive: (json['isActive'] as bool?) ?? true,
-      createdAt:
-          DateTime.tryParse((json['createdAt'] as String?) ?? '') ?? now,
+      createdAt: DateTime.tryParse((json['createdAt'] as String?) ?? '') ?? now,
     );
   }
+
+  /// Demo admin passwords exist only in demo builds; elsewhere the local
+  /// sample accounts get a random password nobody knows.
+  static String _demoPassword(String demo) => FeatureFlags.enableDemoShortcuts
+      ? demo
+      : List.generate(4, (_) => Random.secure().nextInt(1 << 32)).join('-');
 
   static List<AdminAccount> defaultSamples({DateTime? now}) {
     final ref = now ?? DateTime.now();
@@ -160,7 +169,7 @@ class AdminAccount {
         id: 'admin-super-1',
         username: 'super_admin',
         displayName: 'المسؤول الأعلى',
-        passwordHash: PasswordHasher.hash('admin123', superSalt),
+        passwordHash: PasswordHasher.hash(_demoPassword('admin123'), superSalt),
         salt: superSalt,
         role: AdminRole.superAdmin,
         isActive: true,
@@ -170,7 +179,7 @@ class AdminAccount {
         id: 'admin-mod-1',
         username: 'moderator',
         displayName: 'مشرف العمليات',
-        passwordHash: PasswordHasher.hash('mod123', modSalt),
+        passwordHash: PasswordHasher.hash(_demoPassword('mod123'), modSalt),
         salt: modSalt,
         role: AdminRole.moderator,
         isActive: true,
@@ -180,7 +189,7 @@ class AdminAccount {
         id: 'admin-sup-1',
         username: 'support',
         displayName: 'فريق الدعم الفني',
-        passwordHash: PasswordHasher.hash('sup123', supSalt),
+        passwordHash: PasswordHasher.hash(_demoPassword('sup123'), supSalt),
         salt: supSalt,
         role: AdminRole.support,
         isActive: true,
@@ -257,7 +266,8 @@ class SubscriptionPlan {
       name: ((json['name'] as String?) ?? '').trim(),
       description: ((json['description'] as String?) ?? '').trim(),
       priceLyd: (json['priceLyd'] as num?)?.toDouble() ?? 0,
-      durationDays: ((json['durationDays'] as num?)?.toInt() ?? 30).clamp(1, 3650),
+      durationDays:
+          ((json['durationDays'] as num?)?.toInt() ?? 30).clamp(1, 3650),
       maxStaff: ((json['maxStaff'] as num?)?.toInt() ?? 3).clamp(1, 500),
       featuredInDirectory: (json['featuredInDirectory'] as bool?) ?? false,
       loyaltyEnabled: (json['loyaltyEnabled'] as bool?) ?? true,
@@ -279,7 +289,8 @@ class SubscriptionPlan {
         SubscriptionPlan(
           id: 'plan-pro-monthly',
           name: 'الباقة الاحترافية (شهري)',
-          description: 'ظهور مميز في الدليل، قواعد ولاء غير محدودة، حتى 5 موظفين',
+          description:
+              'ظهور مميز في الدليل، قواعد ولاء غير محدودة، حتى 5 موظفين',
           priceLyd: 95,
           durationDays: 30,
           maxStaff: 5,
@@ -525,10 +536,11 @@ class PlatformSettings {
     return PlatformSettings(
       supportedCities:
           cities.isNotEmpty ? cities : const PlatformSettings().supportedCities,
-      announcementBanner: ((json['announcementBanner'] as String?) ?? '').trim(),
+      announcementBanner:
+          ((json['announcementBanner'] as String?) ?? '').trim(),
       maintenanceMode: (json['maintenanceMode'] as bool?) ?? false,
-      defaultIntervalKm:
-          ((json['defaultIntervalKm'] as num?)?.toInt() ?? 5000).clamp(1000, 50000),
+      defaultIntervalKm: ((json['defaultIntervalKm'] as num?)?.toInt() ?? 5000)
+          .clamp(1000, 50000),
       defaultIntervalMonths:
           ((json['defaultIntervalMonths'] as num?)?.toInt() ?? 6).clamp(1, 36),
     );
@@ -584,6 +596,7 @@ class AdminOverviewStats {
     required this.totalNewsCount,
     required this.cityWorkshopDistribution,
     required this.recentAuditLogs,
+    this.pilotMetrics,
   });
 
   final int totalCustomers;
@@ -601,4 +614,7 @@ class AdminOverviewStats {
   final int totalNewsCount;
   final Map<String, int> cityWorkshopDistribution;
   final List<AdminAuditLog> recentAuditLogs;
+
+  /// From the server's pilot_metrics(): the decision-gate numbers.
+  final Map<String, dynamic>? pilotMetrics;
 }

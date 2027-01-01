@@ -72,8 +72,8 @@ class _CustomReminderFormScreenState extends State<CustomReminderFormScreen> {
 
     final initialKm = existing?.targetKm ??
         (defaultCar != null ? defaultCar.currentKm + 5000 : 5000);
-    _targetDate = existing?.targetDate ??
-        ReminderCalculator.addMonths(DateTime.now(), 1);
+    _targetDate =
+        existing?.targetDate ?? ReminderCalculator.addMonths(DateTime.now(), 1);
     _reminderHour = existing?.reminderHour ?? widget.defaultHour;
     _reminderMinute = existing?.reminderMinute ?? widget.defaultMinute;
 
@@ -360,7 +360,8 @@ class _CustomReminderFormScreenState extends State<CustomReminderFormScreen> {
                     runSpacing: 6,
                     children: [1000, 5000, 10000, 20000].map((delta) {
                       return ActionChip(
-                        label: Text('+${ReminderCalculator.formatNumber(delta)} كم'),
+                        label: Text(
+                            '+${ReminderCalculator.formatNumber(delta)} كم'),
                         onPressed: () {
                           _targetKmCtrl.text = (baseKm + delta).toString();
                         },
@@ -486,7 +487,8 @@ class _CustomReminderFormScreenState extends State<CustomReminderFormScreen> {
                 const SizedBox(height: 20),
                 FilledButton.icon(
                   onPressed: _save,
-                  icon: Icon(_isEditing ? Icons.save_outlined : Icons.add_alarm),
+                  icon:
+                      Icon(_isEditing ? Icons.save_outlined : Icons.add_alarm),
                   label: Text(_isEditing ? 'حفظ التعديلات' : 'حفظ المنبه'),
                   style: FilledButton.styleFrom(
                     minimumSize: const Size.fromHeight(50),

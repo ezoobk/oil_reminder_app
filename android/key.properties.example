@@ -1,0 +1,6 @@
+# انسخ هذا الملف إلى android/key.properties (مستثنى من Git) وضع قيمك.
+# الطريقة كاملة في docs/RELEASE.md.
+storeFile=C:/Users/YOU/addad-upload.jks
+storePassword=CHANGE_ME
+keyAlias=upload
+keyPassword=CHANGE_ME

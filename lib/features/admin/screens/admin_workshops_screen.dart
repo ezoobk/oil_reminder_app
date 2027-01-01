@@ -44,7 +44,8 @@ class _AdminWorkshopsScreenState extends State<AdminWorkshopsScreen> {
   List<AdminWorkshopSummary> get _filtered {
     final q = _search.trim().toLowerCase();
     return _workshops.where((w) {
-      if (_certifiedFilter != null && w.profile.isCertified != _certifiedFilter) {
+      if (_certifiedFilter != null &&
+          w.profile.isCertified != _certifiedFilter) {
         return false;
       }
       if (q.isEmpty) return true;
@@ -208,7 +209,8 @@ class _AdminWorkshopsScreenState extends State<AdminWorkshopsScreen> {
                             elevation: 0,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(16),
-                              side: BorderSide(color: colorScheme.outlineVariant),
+                              side:
+                                  BorderSide(color: colorScheme.outlineVariant),
                             ),
                             child: Padding(
                               padding: const EdgeInsets.all(16),

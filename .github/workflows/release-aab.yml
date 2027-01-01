@@ -1,0 +1,117 @@
+# Signed Android App Bundle (AAB) for Google Play. Nothing is uploaded to
+# Play: download the bundle from the run's "Artifacts" and upload it yourself.
+# Runs when you push a tag like v1.0.1 (or by hand from the Actions tab once
+# this file is on main). versionCode = the run number + 100, so each build is
+# higher than the last; versionName = the tag without "v".
+#
+# Repo secrets (Settings → Secrets and variables → Actions):
+#   ANDROID_KEYSTORE_BASE64    the upload keystore (.jks) encoded as base64
+#   ANDROID_KEYSTORE_PASSWORD  its store password
+#   ANDROID_KEY_ALIAS          its key alias (upload)
+#   ANDROID_KEY_PASSWORD       its key password
+#   SUPABASE_URL, SUPABASE_ANON_KEY   as for the test APK
+#   SENTRY_DSN                 optional: crash reports
+# The keystore never enters the repository: it is written to the runner's
+# temporary folder for this build only.
+name: Release AAB (signed)
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  aab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Check the secrets
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KSP: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KA: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KP: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          missing=""
+          for v in KS KSP KA KP SUPABASE_URL SUPABASE_ANON_KEY; do
+            [ -z "${!v}" ] && missing="$missing $v"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Missing secrets:$missing (see the top of release-aab.yml and docs/RELEASE.md). A Play build is never signed with a debug key."
+            exit 1
+          fi
+
+      - name: Put the keystore in place (this run only)
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KSP: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KA: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KP: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          echo "$KS" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          {
+            echo "storeFile=$RUNNER_TEMP/upload.jks"
+            echo "storePassword=$KSP"
+            echo "keyAlias=$KA"
+            echo "keyPassword=$KP"
+          } > android/key.properties
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.3
+          cache: true
+
+      - run: flutter pub get
+
+      - name: Version
+        id: version
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            name="${GITHUB_REF_NAME#v}"
+          else
+            name=$(grep '^version:' pubspec.yaml | sed 's/version: *//; s/+.*//')
+          fi
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "code=$((GITHUB_RUN_NUMBER + 100))" >> "$GITHUB_OUTPUT"
+
+      - name: Build the bundle
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
+        run: |
+          flutter build appbundle --release \
+            --build-name="${{ steps.version.outputs.name }}" \
+            --build-number="${{ steps.version.outputs.code }}" \
+            --dart-define=SUPABASE_URL="$SUPABASE_URL" \
+            --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY" \
+            --dart-define=SENTRY_DSN="$SENTRY_DSN"
+          out="addad-${{ steps.version.outputs.name }}-${{ steps.version.outputs.code }}.aab"
+          cp build/app/outputs/bundle/release/app-release.aab "$out"
+          # Fail if it was not signed with the upload key.
+          jarsigner -verify -verbose -certs "$out" | grep -q "CN=" || { echo "::error::The bundle is not signed"; exit 1; }
+          echo "AAB=$out" >> "$GITHUB_ENV"
+          echo "Built $out (versionName ${{ steps.version.outputs.name }}, versionCode ${{ steps.version.outputs.code }})" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Remove the keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/upload.jks" android/key.properties
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: addad-release-aab
+          path: ${{ env.AAB }}
+          retention-days: 30

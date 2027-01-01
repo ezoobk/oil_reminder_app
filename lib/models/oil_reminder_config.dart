@@ -1,3 +1,5 @@
+import 'package:uuid/uuid.dart';
+
 class CarOptions {
   static const List<String> brands = [
     'تويوتا (Toyota)',
@@ -26,6 +28,273 @@ class CarOptions {
     'جيلي (Geely)',
     'هافال (Haval)',
   ];
+
+  /// Common models per make; «أخرى» stays for any other model.
+  static const Map<String, List<String>> models = {
+    'تويوتا (Toyota)': [
+      'كورولا',
+      'كامري',
+      'يارس',
+      'هايلكس',
+      'لاند كروزر',
+      'برادو',
+      'راف فور',
+      'هايس',
+      'أفالون',
+      'فورتشنر',
+      'إف جي كروزر',
+      'سيكويا',
+      'بريوس',
+      'كوستر',
+    ],
+    'هيونداي (Hyundai)': [
+      'إلنترا',
+      'أكسنت',
+      'سوناتا',
+      'توسان',
+      'سانتا في',
+      'كريتا',
+      'أزيرا',
+      'i10',
+      'i20',
+      'فيلوستر',
+      'H1',
+      'كونا',
+      'جينيسيس',
+      'أفانتي',
+    ],
+    'كيا (Kia)': [
+      'ريو',
+      'سيراتو',
+      'بيكانتو',
+      'أوبتيما',
+      'K5',
+      'سبورتاج',
+      'سورينتو',
+      'سول',
+      'كادينزا',
+      'كارنفال',
+      'سيلتوس',
+      'موهافي',
+      'K3',
+    ],
+    'نيسان (Nissan)': [
+      'صني',
+      'سنترا',
+      'ألتيما',
+      'باترول',
+      'إكس تريل',
+      'نافارا',
+      'قشقاي',
+      'ماكسيما',
+      'تيدا',
+      'جوك',
+      'أورفان',
+      'باثفايندر',
+    ],
+    'هوندا (Honda)': [
+      'سيفيك',
+      'أكورد',
+      'سيتي',
+      'سي آر في',
+      'جاز',
+      'بايلوت',
+      'أوديسي',
+      'إتش آر في',
+    ],
+    'مازدا (Mazda)': [
+      'مازدا 3',
+      'مازدا 6',
+      'مازدا 2',
+      'سي إكس 5',
+      'سي إكس 3',
+      'سي إكس 9',
+      'بي تي 50',
+    ],
+    'ميتسوبيشي (Mitsubishi)': [
+      'لانسر',
+      'باجيرو',
+      'أوتلاندر',
+      'ألترا',
+      'إل 200',
+      'إكليبس كروس',
+      'أتراج',
+      'ميراج',
+      'ASX',
+    ],
+    'سوزوكي (Suzuki)': [
+      'سويفت',
+      'ألتو',
+      'فيتارا',
+      'جيمني',
+      'سياز',
+      'ديزاير',
+      'إرتيقا',
+      'سيليريو',
+    ],
+    'فورد (Ford)': [
+      'فوكس',
+      'فيوجن',
+      'موستانج',
+      'إكسبلورر',
+      'إكسبيديشن',
+      'رينجر',
+      'إف 150',
+      'إسكيب',
+      'إيدج',
+      'ترانزيت',
+    ],
+    'شيفروليه (Chevrolet)': [
+      'كروز',
+      'أفيو',
+      'ماليبو',
+      'كابتيفا',
+      'تاهو',
+      'سيلفرادو',
+      'سبارك',
+      'إمبالا',
+      'ترافيرس',
+    ],
+    'جي إم سي (GMC)': [
+      'يوكن',
+      'سييرا',
+      'أكاديا',
+      'تيرين',
+      'سافانا',
+    ],
+    'جيب (Jeep)': [
+      'شيروكي',
+      'جراند شيروكي',
+      'رانجلر',
+      'كومباس',
+      'رينيجيد',
+      'جلادياتور',
+    ],
+    'مرسيدس بنز (Mercedes-Benz)': [
+      'C200',
+      'C300',
+      'E200',
+      'E300',
+      'S500',
+      'A180',
+      'GLA',
+      'GLC',
+      'GLE',
+      'G-Class',
+      'سبرينتر',
+      'فيتو',
+    ],
+    'بي إم دبليو (BMW)': [
+      'الفئة الثالثة',
+      'الفئة الخامسة',
+      'الفئة السابعة',
+      'X1',
+      'X3',
+      'X5',
+      'X6',
+      'الفئة الأولى',
+    ],
+    'أودي (Audi)': [
+      'A3',
+      'A4',
+      'A6',
+      'A8',
+      'Q3',
+      'Q5',
+      'Q7',
+    ],
+    'فولكس فاجن (Volkswagen)': [
+      'جولف',
+      'باسات',
+      'جيتا',
+      'بولو',
+      'تيجوان',
+      'طوارق',
+      'كادي',
+      'ترانسبورتر',
+    ],
+    'رينو (Renault)': [
+      'كليو',
+      'لوجان',
+      'ميجان',
+      'سانديرو',
+      'داستر',
+      'كادجار',
+      'كانجو',
+      'فلوانس',
+    ],
+    'بيجو (Peugeot)': [
+      '206',
+      '207',
+      '208',
+      '301',
+      '308',
+      '407',
+      '508',
+      '2008',
+      '3008',
+      '5008',
+      'بارتنر',
+    ],
+    'ستروين (Citroën)': [
+      'C3',
+      'C4',
+      'C5',
+      'C-Elysée',
+      'بيرلينجو',
+      'جمبي',
+    ],
+    'داسيا (Dacia)': [
+      'لوجان',
+      'سانديرو',
+      'داستر',
+      'دوكر',
+    ],
+    'لكزس (Lexus)': [
+      'ES',
+      'IS',
+      'LS',
+      'GX',
+      'LX',
+      'RX',
+      'NX',
+    ],
+    'شانجان (Changan)': [
+      'ألسفين',
+      'إيدو',
+      'CS35',
+      'CS55',
+      'CS75',
+      'CS85',
+      'يوني-تي',
+    ],
+    'إم جي (MG)': [
+      'MG5',
+      'MG6',
+      'ZS',
+      'HS',
+      'RX5',
+      'GT',
+      'MG3',
+    ],
+    'جيلي (Geely)': [
+      'إمجراند',
+      'كولراي',
+      'أطلس',
+      'أوكافانجو',
+      'توجيلا',
+      'GC6',
+    ],
+    'هافال (Haval)': [
+      'H2',
+      'H6',
+      'جوليون',
+      'دارجو',
+      'H9',
+    ],
+  };
+
+  static List<String> modelsFor(String make) => models[make.trim()] ?? const [];
 }
 
 class OilOptions {
@@ -169,6 +438,9 @@ class OilReminderConfig {
     this.oilBrand = '',
     required this.oilType,
     required this.history,
+    this.odometerPhotoPath,
+    this.odometerPhotoKm,
+    this.qrToken,
   });
 
   final String id;
@@ -196,13 +468,45 @@ class OilReminderConfig {
   final String oilType;
   final List<OilHistoryEntry> history;
 
+  /// Storage path of the photo taken with the reading [odometerPhotoKm];
+  /// sent with that reading only.
+  final String? odometerPhotoPath;
+  final int? odometerPhotoKm;
+
+  /// The car's opaque QR code on the server (e.g. ADD-7KQ4-M2XP, 0014);
+  /// null until the car has been synced.
+  final String? qrToken;
+
+  /// The photo of the current reading, if it has one.
+  String? get currentOdometerPhoto =>
+      odometerPhotoKm == currentKm ? odometerPhotoPath : null;
+
+  /// No car reaches this; anything above is a typing slip.
+  static const int maxOdometerKm = 2000000;
+
+  /// Arabic error for an odometer field, or null when it is valid.
+  static String? odometerError(String? raw) {
+    final v = int.tryParse((raw ?? '').trim());
+    if (v == null || v < 0) return 'أدخل رقماً صحيحاً';
+    if (v > maxOdometerKm) return 'رقم كبير جداً، راجعه (الحد 2,000,000 كم)';
+    return null;
+  }
+
+  /// The make list shows «هيونداي (Hyundai)» to help pick; names keep only
+  /// the Arabic: «هيونداي إلنترا 2019».
+  static String cleanCarName(String name) => name
+      .replaceAll(RegExp(r'\s*\([A-Za-z][A-Za-z .&\-]*\)'), '')
+      .replaceAll(RegExp(r'\s{2,}'), ' ')
+      .trim();
+
   static String composeCarName({
     required String make,
     required String model,
     int? manufactureYear,
   }) {
+    final arabicMake = cleanCarName(make);
     final parts = [
-      if (make.trim().isNotEmpty) make.trim(),
+      if (arabicMake.isNotEmpty) arabicMake,
       if (model.trim().isNotEmpty) model.trim(),
       if (manufactureYear != null) '$manufactureYear',
     ];
@@ -235,7 +539,7 @@ class OilReminderConfig {
   factory OilReminderConfig.initial({DateTime? now, String? id}) {
     final today = now ?? DateTime.now();
     return OilReminderConfig(
-      id: id ?? 'car-${today.microsecondsSinceEpoch}',
+      id: id ?? const Uuid().v4(),
       carName: 'سيارتي',
       make: '',
       model: '',
@@ -397,6 +701,9 @@ class OilReminderConfig {
     String? oilBrand,
     String? oilType,
     List<OilHistoryEntry>? history,
+    String? odometerPhotoPath,
+    int? odometerPhotoKm,
+    String? qrToken,
   }) {
     return OilReminderConfig(
       id: id ?? this.id,
@@ -432,6 +739,9 @@ class OilReminderConfig {
       oilBrand: oilBrand ?? this.oilBrand,
       oilType: oilType ?? this.oilType,
       history: history ?? this.history,
+      odometerPhotoPath: odometerPhotoPath ?? this.odometerPhotoPath,
+      odometerPhotoKm: odometerPhotoKm ?? this.odometerPhotoKm,
+      qrToken: qrToken ?? this.qrToken,
     );
   }
 
@@ -460,6 +770,9 @@ class OilReminderConfig {
         'oilBrand': oilBrand,
         'oilType': oilType,
         'history': history.map((e) => e.toJson()).toList(),
+        if (odometerPhotoPath != null) 'odometerPhotoPath': odometerPhotoPath,
+        if (odometerPhotoKm != null) 'odometerPhotoKm': odometerPhotoKm,
+        if (qrToken != null) 'qrToken': qrToken,
       };
 
   factory OilReminderConfig.fromJson(Map<String, dynamic> json) {
@@ -479,7 +792,7 @@ class OilReminderConfig {
           ? (json['id'] as String).trim()
           : 'car-${now.microsecondsSinceEpoch}',
       carName: rawCarName.isNotEmpty
-          ? rawCarName
+          ? cleanCarName(rawCarName)
           : (composed.isNotEmpty ? composed : 'سيارتي'),
       make: make,
       model: model,
@@ -516,14 +829,16 @@ class OilReminderConfig {
       reminderHour: ((json['reminderHour'] as num?)?.toInt() ?? 9).clamp(0, 23),
       reminderMinute:
           ((json['reminderMinute'] as num?)?.toInt() ?? 0).clamp(0, 59),
-      weeklyOdometerCheckIn:
-          (json['weeklyOdometerCheckIn'] as bool?) ?? true,
+      weeklyOdometerCheckIn: (json['weeklyOdometerCheckIn'] as bool?) ?? true,
       oilBrand: (json['oilBrand'] as String?) ?? '',
       oilType: (json['oilType'] as String?) ?? '5W-30',
       history: rawHistory
           .whereType<Map<String, dynamic>>()
           .map(OilHistoryEntry.fromJson)
           .toList(),
+      odometerPhotoPath: json['odometerPhotoPath'] as String?,
+      odometerPhotoKm: (json['odometerPhotoKm'] as num?)?.toInt(),
+      qrToken: json['qrToken'] as String?,
     );
   }
 }

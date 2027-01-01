@@ -83,6 +83,45 @@ class PlatformNewsItem {
         'createdByAdminId': createdByAdminId,
       };
 
+  /// A `platform_news` row (migration 0015).
+  factory PlatformNewsItem.fromRow(Map<String, dynamic> r) {
+    final now = DateTime.now();
+    return PlatformNewsItem(
+      id: r['id'] as String,
+      title: (r['title'] as String? ?? '').trim(),
+      summary: (r['summary'] as String? ?? '').trim(),
+      body: (r['body'] as String? ?? '').trim(),
+      category: NewsCategory.fromName(r['category'] as String?),
+      isPublished: r['is_published'] != false,
+      isPinned: r['is_pinned'] == true,
+      publishedAt:
+          DateTime.tryParse(r['published_at'] as String? ?? '')?.toLocal() ??
+              now,
+      updatedAt:
+          DateTime.tryParse(r['updated_at'] as String? ?? '')?.toLocal() ?? now,
+      createdByAdminId: r['created_by'] as String? ?? '',
+    );
+  }
+
+  /// The row to save; [id] only when it is already a server id.
+  Map<String, dynamic> toRow() {
+    final isServerId = RegExp(
+      r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$',
+      caseSensitive: false,
+    ).hasMatch(id);
+    return {
+      if (isServerId) 'id': id,
+      'title': title.trim(),
+      'summary': summary.trim(),
+      'body': body.trim(),
+      'category': category.name,
+      'is_published': isPublished,
+      'is_pinned': isPinned,
+      'published_at': publishedAt.toUtc().toIso8601String(),
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
+    };
+  }
+
   factory PlatformNewsItem.fromJson(Map<String, dynamic> json) {
     final now = DateTime.now();
     return PlatformNewsItem(
@@ -97,8 +136,7 @@ class PlatformNewsItem {
       isPinned: (json['isPinned'] as bool?) ?? false,
       publishedAt:
           DateTime.tryParse((json['publishedAt'] as String?) ?? '') ?? now,
-      updatedAt:
-          DateTime.tryParse((json['updatedAt'] as String?) ?? '') ?? now,
+      updatedAt: DateTime.tryParse((json['updatedAt'] as String?) ?? '') ?? now,
       createdByAdminId: ((json['createdByAdminId'] as String?) ?? '').trim(),
     );
   }
@@ -109,7 +147,8 @@ class PlatformNewsItem {
       PlatformNewsItem(
         id: 'news-welcome-1',
         title: 'إطلاق برنامج الولاء مع الورش المعتمدة',
-        summary: 'امسح رمز QR لسيارتك في الورش المعتمدة واحصل على نقاط ومكافآت تلقائياً.',
+        summary:
+            'امسح رمز QR لسيارتك في الورش المعتمدة واحصل على نقاط ومكافآت تلقائياً.',
         body:
             'أصبح بإمكانك الآن عرض رمز QR الخاص بسيارتك عند زيارة أي ورشة معتمدة داخل التطبيق، ليتم تسجيل تغيير الزيت في سجلك مباشرة واحتساب زياراتك ضمن برنامج الولاء والخصومات.',
         category: NewsCategory.platformUpdate,
@@ -135,7 +174,8 @@ class PlatformNewsItem {
       PlatformNewsItem(
         id: 'news-offer-3',
         title: 'عروض خاصة في طرابلس وبنغازي ومصراتة',
-        summary: 'استفد من خصومات الزيارة الخامسة وفحص السوائل المجاني لدى المراكز المعتمدة.',
+        summary:
+            'استفد من خصومات الزيارة الخامسة وفحص السوائل المجاني لدى المراكز المعتمدة.',
         body:
             'تفقّد تبويب المحلات المعتمدة لاكتشاف أقرب ورشة إليك في مدينتك ومعرفة برامج الولاء والخصومات المتاحة قبل الزيارة.',
         category: NewsCategory.workshopOffer,
